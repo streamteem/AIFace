@@ -1,0 +1,3975 @@
+<!DOCTYPE html>
+<html lang="en" data-style="holographic-scifi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SCI-FI AI FACE // Neural Summary Companion</title>
+<style>
+  :root {
+    --bg: #030814;
+    --panel: rgba(5, 16, 34, 0.78);
+    --border: rgba(41, 227, 255, 0.36);
+    --accent: #29e3ff;
+    --accent2: #ff38b8;
+    --text: #e8fbff;
+    --muted: rgba(200, 240, 255, 0.62);
+    --font-ui: "Segoe UI", "Bahnschrift", system-ui, -apple-system, sans-serif;
+    --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  }
+  html[data-style="glowing-3d-explainer"] {
+    --bg: #04050a;
+    --panel: rgba(10, 12, 22, 0.80);
+    --border: rgba(255, 212, 71, 0.36);
+    --accent: #ffd447;
+    --accent2: #4da8ff;
+    --text: #f9f7ec;
+    --muted: rgba(235, 232, 210, 0.62);
+  }
+  html[data-style="retro-futurism"] {
+    --bg: #0c2c33;
+    --panel: rgba(11, 41, 47, 0.86);
+    --border: rgba(255, 138, 31, 0.52);
+    --accent: #ff8a1f;
+    --accent2: #35c9c1;
+    --text: #fff3dc;
+    --muted: rgba(255, 243, 220, 0.68);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: var(--font-ui); user-select: none;
+  }
+  #stage {
+    position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
+  }
+  #audio-unlock {
+    position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+    z-index: 30; display: none; align-items: center; gap: 10px;
+    padding: 8px 18px; border-radius: 999px; cursor: pointer;
+    background: rgba(255, 56, 184, 0.22); border: 1px solid var(--accent);
+    color: var(--text); font-family: var(--font-mono); font-size: 12px;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    box-shadow: 0 0 22px rgba(41, 227, 255, 0.35);
+  }
+  #hud-dock {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+    width: min(960px, calc(100vw - 24px)); z-index: 20;
+    display: flex; flex-direction: column; gap: 8px;
+    pointer-events: none;
+  }
+  #controls-toggle {
+    pointer-events: auto;
+    align-self: flex-end;
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--muted);
+    padding: 3px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    transition: all 0.14s ease;
+  }
+  #controls-toggle:hover, #controls-toggle:focus-visible {
+    border-color: var(--accent);
+    color: var(--text);
+    outline: none;
+  }
+  #hud-dock.controls-hidden #controls-bar {
+    display: none;
+  }
+  #hud-dock.controls-hidden #caption-box {
+    max-height: 156px;
+  }
+  #hud-dock.controls-hidden #controls-toggle {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  #caption-box {
+    pointer-events: auto;
+    min-height: 44px; max-height: 98px; overflow-y: auto;
+    padding: 9px 16px; border-radius: 10px;
+    background: var(--panel); border: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    font-size: 14.5px; line-height: 1.45; letter-spacing: 0.015em;
+    color: var(--muted); text-align: center;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    user-select: text;
+  }
+  #caption-box .word { transition: color 0.08s ease, text-shadow 0.08s ease; }
+  #caption-box .word.spoken { color: var(--text); }
+  #caption-box .word.active {
+    color: var(--accent); font-weight: 600;
+    text-shadow: 0 0 12px var(--accent);
+  }
+  #controls-bar {
+    pointer-events: auto;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 8px 12px; border-radius: 11px;
+    background: var(--panel); border: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
+  }
+  .ctrl-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .act-btn, .toggle-btn {
+    appearance: none; border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.04); color: var(--text);
+    padding: 5px 9px; border-radius: 6px; cursor: pointer;
+    font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.03em;
+    transition: all 0.14s ease;
+  }
+  .act-btn:hover, .toggle-btn:hover {
+    border-color: var(--accent); background: rgba(255, 255, 255, 0.1);
+  }
+  .toggle-btn.on {
+    background: var(--accent); color: #041019; border-color: var(--accent);
+    font-weight: 700; box-shadow: 0 0 14px rgba(41, 227, 255, 0.35);
+  }
+  html[data-style="glowing-3d-explainer"] .toggle-btn.on {
+    box-shadow: 0 0 14px rgba(255, 212, 71, 0.4);
+  }
+  html[data-style="retro-futurism"] .toggle-btn.on {
+    color: #16120c; box-shadow: 0 0 12px rgba(255, 138, 31, 0.45);
+  }
+  select.hud-select {
+    background: rgba(0, 0, 0, 0.42); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 7px; font-family: var(--font-mono); font-size: 11.5px;
+    outline: none; cursor: pointer; max-width: 168px;
+    transition: border-color 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+  }
+  select.hud-select option {
+    background: #0a1220; color: #f4f8ff;
+  }
+  select#style-select {
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  select#particle-mode-select {
+    opacity: 0.80;
+  }
+  select#particle-mode-select.active-sub {
+    opacity: 1;
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 10px rgba(255, 212, 71, 0.22);
+  }
+  select.hud-select:hover, select.hud-select:focus { border-color: var(--accent); opacity: 1; }
+  #speak-form {
+    display: flex; flex: 1 1 185px; gap: 6px; min-width: 0;
+  }
+  #speak-input {
+    flex: 1 1 auto; min-width: 0; background: rgba(0, 0, 0, 0.36); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 10px; font-family: var(--font-ui); font-size: 12.5px;
+    outline: none;
+  }
+  #speak-input:focus { border-color: var(--accent); }
+    @media (max-width: 560px) {
+    #hud-dock {
+      bottom: 8px; width: calc(100vw - 12px); gap: 5px;
+    }
+    #caption-box {
+      min-height: 36px; max-height: 74px; padding: 6px 10px; font-size: 12px; line-height: 1.35;
+    }
+    #controls-toggle {
+      padding: 2px 8px; font-size: 9.5px;
+    }
+    #hud-dock.controls-hidden #caption-box {
+      max-height: 124px;
+    }
+    #controls-bar {
+      gap: 4px; padding: 6px 7px; justify-content: center;
+    }
+    .ctrl-group {
+      justify-content: center; gap: 4px; width: 100%;
+    }
+    .act-btn, .toggle-btn {
+      padding: 4px 6px; font-size: 10px; letter-spacing: 0.02em;
+    }
+    select.hud-select {
+      padding: 4px 5px; font-size: 10px; max-width: 136px;
+    }
+    #speak-form {
+      flex: 1 1 100%; width: 100%; gap: 4px;
+    }
+    #speak-input {
+      padding: 4px 7px; font-size: 11px;
+    }
+  }
+  body.inspect-mode #hud-dock, body.inspect-mode #audio-unlock { display: none !important; }
+</style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <button id="audio-unlock" type="button">[ AUDIO SUSPENDED — CLICK TO UNMUTE NEURAL VOICE ]</button>
+
+  <div id="hud-dock">
+    <button id="controls-toggle" type="button" aria-expanded="true" aria-controls="controls-bar" title="Hide or show options panel (Key O)">&#9662; Hide Options</button>
+    <div id="caption-box">Awaiting neural summary stream from the AI agent…</div>
+    <div id="controls-bar">
+      <div class="ctrl-group" id="style-group">
+        <select id="style-select" class="hud-select" title="Switch graphic style (Keys 1, 2, 3)">
+          <option value="holographic-scifi">1 · Hologram</option>
+          <option value="glowing-3d-explainer">2 · 3D Particles</option>
+          <option value="retro-futurism">3 · Retro-60s</option>
+        </select>
+        <select id="particle-mode-select" class="hud-select" title="3D Particles visual upgrades (Key P cycles; selecting activates 3D Particles)">
+          <option value="all">FX3D: All Combined</option>
+          <option value="neural-connectome">FX3D: Neural Web</option>
+          <option value="vortex-swarm">FX3D: Swarm &amp; Ripples</option>
+          <option value="brain-nebula">FX3D: Brain Nebula</option>
+          <option value="astrolabe-rings">FX3D: 3D Astrolabe</option>
+        </select>
+        <select id="voice-select" class="hud-select" title="Select voice"></select>
+        <select id="fx-select" class="hud-select" title="Select Web Audio Vocal Mastering Chain">
+          <option value="retro-comms" selected>FX: Retro Tape</option>
+          <option value="studio-warm">FX: Studio Warm</option>
+          <option value="hologram">FX: Hologram AI</option>
+          <option value="clean">FX: Clean / Dry</option>
+        </select>
+        <button id="auto-toggle" class="toggle-btn" type="button" title="When ON, the AI agent automatically speaks a concise summary after replies">Auto: OFF</button>
+        <button id="replay-btn" class="act-btn" type="button" title="Replay latest summary">Replay</button>
+        <button id="stop-btn" class="act-btn" type="button" title="Stop speaking">Stop</button>
+      </div>
+
+      <form id="speak-form">
+        <input id="speak-input" type="text" placeholder="Type summary text to test voice & sync…" autocomplete="off" />
+        <button class="act-btn" type="submit">Speak</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+(function(){
+"use strict";
+// === MODULE: 10-rig-3d.js ===
+// 10-rig-3d.js — Seeded PRNG, 3D perspective camera, articulated cybernetic head mesh,
+// 920-point anatomical cloud, and 22-viseme morph targets.
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Standard 22 SAPI/Disney visemes (0..21) -> { open, wide, round, press, teeth }
+const VISEME_TARGETS = [
+  { open: 0.00, wide:  0.00, round: 0.00, press: 0.08, teeth: 0.00 }, // 0: silence
+  { open: 0.78, wide:  0.34, round: 0.00, press: 0.00, teeth: 0.35 }, // 1: ae, ax, ah
+  { open: 0.92, wide:  0.22, round: 0.10, press: 0.00, teeth: 0.30 }, // 2: aa
+  { open: 0.74, wide: -0.45, round: 0.68, press: 0.00, teeth: 0.20 }, // 3: ao
+  { open: 0.50, wide:  0.62, round: 0.00, press: 0.00, teeth: 0.55 }, // 4: ey, eh, uh
+  { open: 0.46, wide:  0.12, round: 0.30, press: 0.00, teeth: 0.35 }, // 5: er
+  { open: 0.34, wide:  0.88, round: 0.00, press: 0.00, teeth: 0.72 }, // 6: y, iy, ih
+  { open: 0.30, wide: -0.85, round: 0.92, press: 0.00, teeth: 0.05 }, // 7: w, uw
+  { open: 0.62, wide: -0.68, round: 0.82, press: 0.00, teeth: 0.15 }, // 8: ow
+  { open: 0.84, wide: -0.18, round: 0.38, press: 0.00, teeth: 0.25 }, // 9: aw
+  { open: 0.66, wide: -0.52, round: 0.72, press: 0.00, teeth: 0.20 }, // 10: oy
+  { open: 0.82, wide:  0.46, round: 0.00, press: 0.00, teeth: 0.40 }, // 11: ay
+  { open: 0.44, wide:  0.18, round: 0.00, press: 0.00, teeth: 0.30 }, // 12: h
+  { open: 0.38, wide: -0.34, round: 0.48, press: 0.00, teeth: 0.25 }, // 13: r
+  { open: 0.42, wide:  0.28, round: 0.00, press: 0.00, teeth: 0.48 }, // 14: l
+  { open: 0.18, wide:  0.56, round: 0.00, press: 0.00, teeth: 0.86 }, // 15: s, z
+  { open: 0.28, wide: -0.44, round: 0.62, press: 0.00, teeth: 0.64 }, // 16: sh, ch, jh, zh
+  { open: 0.26, wide:  0.34, round: 0.00, press: 0.00, teeth: 0.70 }, // 17: th, dh
+  { open: 0.14, wide:  0.26, round: 0.00, press: 0.64, teeth: 0.55 }, // 18: f, v
+  { open: 0.28, wide:  0.32, round: 0.00, press: 0.00, teeth: 0.62 }, // 19: d, t, n
+  { open: 0.34, wide:  0.16, round: 0.08, press: 0.00, teeth: 0.42 }, // 20: k, g, ng
+  { open: 0.00, wide:  0.06, round: 0.05, press: 1.00, teeth: 0.00 }  // 21: p, b, m
+];
+
+function visemeTarget(id) {
+  return VISEME_TARGETS[id] || VISEME_TARGETS[0];
+}
+
+// Sculpted anatomical head surface function: maps (lat v in -1..1, lon u in -PI..PI) -> 3D point
+function evalHeadSurface(v, u) {
+  // v: -1.0 (neck base) -> -0.58 (chin) -> 0.0 (eye line) -> +1.0 (crown)
+  const y = v * 1.18;
+  const sinU = Math.sin(u);
+  const cosU = Math.cos(u); // +1 = front face, -1 = back of skull
+
+  let rx = 0.76;
+  let rz = 0.86;
+
+  if (v < -0.60) {
+    // Neck cylinder flaring slightly at collar
+    const t = (v + 1.0) / 0.40; // 0 at bottom, 1 at jaw under-plane
+    rx = 0.36 + 0.05 * (1 - t) + 0.06 * t;
+    rz = 0.40 + 0.06 * (1 - t);
+    return { x: rx * sinU, y: y - 0.04, z: rz * cosU - 0.12, region: "neck" };
+  }
+
+  // Cranium & jaw envelope
+  if (v >= 0.0) {
+    const dome = Math.sqrt(Math.max(0.02, 1 - Math.pow(v * 0.97, 2)));
+    rx = 0.77 * dome;
+    rz = 0.88 * dome;
+  } else {
+    // Lower face tapers from cheekbones (v=0) down to chin (v=-0.60)
+    const jt = Math.min(1, (-v) / 0.60);
+    const frontFactor = Math.max(0, cosU);
+    rx = 0.77 * (1 - 0.46 * Math.pow(jt, 1.25)) - 0.06 * jt * frontFactor;
+    rz = 0.86 * (1 - 0.34 * Math.pow(jt, 1.35));
+  }
+
+  let x = rx * sinU;
+  let z = rz * cosU;
+
+  // Facial sculpting on front hemisphere (cosU > 0)
+  if (cosU > 0.05) {
+    const faceMask = Math.pow(cosU, 1.4);
+    // Flatten front face plane slightly for sculptural planes
+    z -= 0.06 * faceMask * Math.exp(-Math.pow(v - 0.05, 2) * 3.0);
+    // Brow ridge prominence around v = 0.16
+    const browBand = Math.exp(-Math.pow((v - 0.165) / 0.075, 2)) * Math.exp(-Math.pow(u / 0.68, 2));
+    z += 0.075 * browBand;
+    // Eye socket recession around v = 0.05, |u| = 0.34
+    const eyeSocket =
+      Math.exp(-Math.pow((v - 0.045) / 0.085, 2)) *
+      (Math.exp(-Math.pow((u - 0.34) / 0.17, 2)) + Math.exp(-Math.pow((u + 0.34) / 0.17, 2)));
+    z -= 0.095 * eyeSocket;
+    // Cheekbone (zygomatic) lift around v = -0.10, |u| = 0.52
+    const cheek =
+      Math.exp(-Math.pow((v + 0.10) / 0.13, 2)) *
+      (Math.exp(-Math.pow((u - 0.50) / 0.22, 2)) + Math.exp(-Math.pow((u + 0.50) / 0.22, 2)));
+    z += 0.065 * cheek;
+    x += Math.sign(u) * 0.035 * cheek;
+    // Nose bridge & tip ridge along u = 0, v in [-0.20, +0.14]
+    const noseU = Math.exp(-Math.pow(u / 0.13, 2));
+    if (v > -0.24 && v < 0.18) {
+      const noseProfile = Math.max(0, 1 - Math.abs((v + 0.08) / 0.24));
+      const tipBoost = Math.exp(-Math.pow((v + 0.14) / 0.065, 2));
+      z += (0.11 * noseProfile + 0.095 * tipBoost) * noseU;
+    }
+    // Chin prominence around v = -0.53, u = 0
+    const chin = Math.exp(-Math.pow((v + 0.52) / 0.08, 2)) * Math.exp(-Math.pow(u / 0.24, 2));
+    z += 0.065 * chin;
+  }
+
+  let region = "cranium";
+  if (v < -0.22 && Math.abs(u) < 0.85) region = "jaw";
+  else if (Math.abs(v - 0.05) < 0.12 && Math.abs(u) < 0.65) region = "eye";
+  else if (v > 0.11 && v < 0.24 && Math.abs(u) < 0.68) region = "brow";
+
+  return { x, y, z, region, v, u };
+}
+
+// Precompute static base lattice & point cloud once at startup
+const RIG_DATA = (function buildBaseRig() {
+  const latSteps = [-0.96, -0.78, -0.60, -0.52, -0.40, -0.29, -0.18, -0.07, 0.04, 0.16, 0.29, 0.44, 0.60, 0.76, 0.90, 0.99];
+  const lonCount = 24;
+  const gridVerts = [];
+  const tris = [];
+
+  for (let r = 0; r < latSteps.length; r++) {
+    const v = latSteps[r];
+    for (let c = 0; c < lonCount; c++) {
+      const u = -Math.PI + (c / lonCount) * Math.PI * 2;
+      const p = evalHeadSurface(v, u);
+      const jawWeight = v > -0.60 && v < -0.24 && Math.cos(u) > -0.1
+        ? Math.max(0, Math.min(1, ((-v - 0.24) / 0.30) * Math.max(0, Math.cos(u) + 0.15)))
+        : 0;
+      gridVerts.push({ ...p, jawWeight, r, c });
+    }
+  }
+
+  for (let r = 0; r < latSteps.length - 1; r++) {
+    for (let c = 0; c < lonCount; c++) {
+      const cn = (c + 1) % lonCount;
+      const i00 = r * lonCount + c;
+      const i10 = (r + 1) * lonCount + c;
+      const i01 = r * lonCount + cn;
+      const i11 = (r + 1) * lonCount + cn;
+      tris.push([i00, i01, i11]);
+      tris.push([i00, i11, i10]);
+    }
+  }
+
+  // Build 920 seeded anatomical + orbital point cloud particles
+  const rng = mulberry32(20261201);
+  const cloud = [];
+  for (let i = 0; i < 820; i++) {
+    // Bias density toward the front facial features
+    const frontBias = rng() < 0.68;
+    const u = frontBias ? (rng() * 2 - 1) * 1.35 : (rng() * 2 - 1) * Math.PI;
+    const v = frontBias ? -0.62 + rng() * 1.48 : -0.95 + rng() * 1.93;
+    const vc = Math.max(-0.96, Math.min(0.99, v));
+    const p = evalHeadSurface(vc, u);
+
+    // Outward 3D surface normal via finite differences on evalHeadSurface
+    const eps = 0.014;
+    const pu = evalHeadSurface(vc, u + eps);
+    const pv = evalHeadSurface(Math.min(0.995, vc + eps), u);
+    const tux = pu.x - p.x, tuy = pu.y - p.y, tuz = pu.z - p.z;
+    const tvx = pv.x - p.x, tvy = pv.y - p.y, tvz = pv.z - p.z;
+    let nx = tvy * tuz - tvz * tuy;
+    let ny = tvz * tux - tvx * tuz;
+    let nz = tvx * tuy - tvy * tux;
+    if (nx * p.x + ny * (p.y * 0.25) + nz * (p.z + 0.08) < 0) {
+      nx = -nx; ny = -ny; nz = -nz;
+    }
+    const nLen = Math.hypot(nx, ny, nz) || 1;
+    nx /= nLen; ny /= nLen; nz /= nLen;
+
+    const jawWeight = v > -0.60 && v < -0.24 && Math.cos(u) > 0
+      ? Math.max(0, Math.min(1, ((-v - 0.24) / 0.30) * Math.cos(u)))
+      : 0;
+    cloud.push({
+      x: p.x, y: p.y, z: p.z,
+      nx, ny, nz,
+      jawWeight,
+      size: 0.8 + rng() * 1.7,
+      phase: rng() * Math.PI * 2,
+      region: p.region
+    });
+  }
+  // Ambient orbital data motes around the head
+  for (let i = 0; i < 100; i++) {
+    const ang = rng() * Math.PI * 2;
+    const rad = 1.05 + rng() * 0.75;
+    const y = -0.95 + rng() * 2.0;
+    cloud.push({
+      x: Math.cos(ang) * rad,
+      y,
+      z: Math.sin(ang) * rad,
+      nx: Math.cos(ang), ny: 0.15, nz: Math.sin(ang),
+      jawWeight: 0,
+      size: 0.7 + rng() * 1.5,
+      phase: rng() * Math.PI * 2,
+      region: "halo"
+    });
+  }
+
+  return { gridVerts, tris, cloud, latSteps, lonCount };
+})();
+
+function rotateAndProject(px, py, pz, rot, cx, cy, scale) {
+  // Roll (Z), Pitch (X), Yaw (Y)
+  let x1 = px * rot.cz - py * rot.sz;
+  let y1 = px * rot.sz + py * rot.cz;
+  let z1 = pz;
+
+  let y2 = y1 * rot.cx - z1 * rot.sx;
+  let z2 = y1 * rot.sx + z1 * rot.cx;
+  let x2 = x1;
+
+  let x3 = x2 * rot.cy + z2 * rot.sy;
+  let z3 = -x2 * rot.sy + z2 * rot.cy;
+  let y3 = y2 + rot.bobY;
+
+  const camDist = 3.85;
+  const persp = camDist / Math.max(1.2, camDist - z3);
+  return {
+    sx: cx + x3 * scale * persp,
+    sy: cy - y3 * scale * persp,
+    wx: x3, wy: y3, wz: z3,
+    persp
+  };
+}
+
+function computeHeadFrame(pose, width, height) {
+  const dockEl = typeof document !== "undefined" ? document.getElementById("hud-dock") : null;
+  const dockH = (dockEl && dockEl.offsetParent !== null) ? dockEl.offsetHeight + 16 : 0;
+  const topClear = width < 520 ? 44 : 52;
+  const availH = Math.max(130, height - dockH - topClear);
+
+  const cx = width * 0.5 + (pose.panX || 0) * width;
+  const cy = topClear + availH * 0.41 + (pose.panY || 0) * availH;
+  const scale = Math.min(width * 0.36, availH * 0.315) * (pose.zoom || 1);
+
+  const rot = {
+    cy: Math.cos(pose.yaw), sy: Math.sin(pose.yaw),
+    cx: Math.cos(pose.pitch), sx: Math.sin(pose.pitch),
+    cz: Math.cos(pose.roll), sz: Math.sin(pose.roll),
+    bobY: pose.bobY || 0
+  };
+
+  const jawDrop = pose.mouth.open * 0.145 * (1 - pose.mouth.press * 0.85);
+  const jawBack = pose.mouth.open * 0.035;
+
+  // Project mesh vertices
+  const pVerts = new Array(RIG_DATA.gridVerts.length);
+  for (let i = 0; i < RIG_DATA.gridVerts.length; i++) {
+    const v = RIG_DATA.gridVerts[i];
+    const wy = v.y - jawDrop * v.jawWeight;
+    const wz = v.z - jawBack * v.jawWeight;
+    pVerts[i] = rotateAndProject(v.x, wy, wz, rot, cx, cy, scale);
+  }
+
+  // Light vectors (normalized)
+  const keyL = { x: -0.48, y: 0.56, z: 0.67 };
+  const rimL = { x: 0.74, y: 0.28, z: -0.61 };
+
+  const projectedTris = [];
+  for (let i = 0; i < RIG_DATA.tris.length; i++) {
+    const [a, b, c] = RIG_DATA.tris[i];
+    const va = pVerts[a], vb = pVerts[b], vc = pVerts[c];
+    const ux = vb.wx - va.wx, uy = vb.wy - va.wy, uz = vb.wz - va.wz;
+    const vx = vc.wx - va.wx, vy = vc.wy - va.wy, vz = vc.wz - va.wz;
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const nLen = Math.hypot(nx, ny, nz) || 1;
+    nx /= nLen; ny /= nLen; nz /= nLen;
+
+    // Cull back-facing triangles (keep faint rear silhouette option separate)
+    if (nz < -0.12) continue;
+
+    const keyDot = Math.max(0, nx * keyL.x + ny * keyL.y + nz * keyL.z);
+    const rimDot = Math.max(0, nx * rimL.x + ny * rimL.y + nz * rimL.z);
+    const rim = Math.pow(1 - Math.max(0, nz), 1.8);
+    const depth = (va.wz + vb.wz + vc.wz) / 3;
+    const meanY = (RIG_DATA.gridVerts[a].y + RIG_DATA.gridVerts[b].y + RIG_DATA.gridVerts[c].y) / 3;
+
+    projectedTris.push({
+      ax: va.sx, ay: va.sy,
+      bx: vb.sx, by: vb.sy,
+      cx: vc.sx, cy: vc.sy,
+      nz, keyDot, rimDot, rim, depth, meanY,
+      region: RIG_DATA.gridVerts[a].region
+    });
+  }
+  projectedTris.sort((p, q) => p.depth - q.depth);
+
+  // Project articulated 3D facial features (eyes, brows, nose, 22-viseme lips, collar rings)
+  const proj3 = (x, y, z) => rotateAndProject(x, y, z, rot, cx, cy, scale);
+  const projLoop = (pts) => pts.map((p) => proj3(p[0], p[1], p[2]));
+
+  // Eyes & blink
+  const blink = pose.blink;
+  const eyeOpenH = 0.046 * (1 - blink * 0.94);
+  const buildEye = (side) => {
+    const ex = side * 0.265;
+    const ey = 0.062;
+    const ez = 0.745;
+    const lid = projLoop([
+      [ex - side * 0.115, ey - 0.008, ez - 0.045],
+      [ex - side * 0.055, ey + eyeOpenH, ez + 0.012],
+      [ex + side * 0.045, ey + eyeOpenH * 0.92, ez + 0.015],
+      [ex + side * 0.115, ey - 0.004, ez - 0.038],
+      [ex + side * 0.045, ey - eyeOpenH * 0.78, ez + 0.010],
+      [ex - side * 0.055, ey - eyeOpenH * 0.75, ez + 0.008]
+    ]);
+    const iris = proj3(
+      ex + pose.gazeX * 0.032,
+      ey + pose.gazeY * 0.020,
+      ez + 0.022
+    );
+    return { lid, iris, open: 1 - blink, radius: scale * 0.038 * iris.persp };
+  };
+
+  // Expressive brows
+  const browLift = 0.028 * pose.browLift;
+  const buildBrow = (side) =>
+    projLoop([
+      [side * 0.115, 0.165 + browLift * 0.65, 0.805],
+      [side * 0.235, 0.205 + browLift * 1.15, 0.800],
+      [side * 0.355, 0.185 + browLift * 0.85, 0.742],
+      [side * 0.425, 0.142 + browLift * 0.40, 0.665]
+    ]);
+
+  // Sculpted 3D nose contour
+  const noseBridge = projLoop([
+    [0.0, 0.155, 0.815],
+    [0.0, 0.020, 0.875],
+    [0.0, -0.145, 0.945],
+    [0.0, -0.195, 0.885]
+  ]);
+  const noseWings = projLoop([
+    [-0.088, -0.188, 0.835],
+    [-0.042, -0.198, 0.895],
+    [0.0, -0.152, 0.945],
+    [0.042, -0.198, 0.895],
+    [0.088, -0.188, 0.835]
+  ]);
+
+  // 22-Viseme 3D Articulated Mouth
+  const m = pose.mouth;
+  const mHalfW = 0.185 * (1 + m.wide * 0.28 - m.round * 0.30) * (1 - m.press * 0.08);
+  const mOpen = m.open * 0.125 * (1 - m.press * 0.95);
+  const puckerZ = m.round * 0.055;
+  const smileY = m.wide * 0.022;
+  const my = -0.335;
+  const mz = 0.815 + puckerZ;
+
+  const upperOuter = projLoop([
+    [-mHalfW, my + smileY - jawDrop * 0.18, mz - 0.065],
+    [-mHalfW * 0.55, my + 0.030 + mOpen * 0.16, mz + 0.012],
+    [-mHalfW * 0.20, my + 0.042 + mOpen * 0.20, mz + 0.032],
+    [0.0, my + 0.032 + mOpen * 0.18, mz + 0.036],
+    [mHalfW * 0.20, my + 0.042 + mOpen * 0.20, mz + 0.032],
+    [mHalfW * 0.55, my + 0.030 + mOpen * 0.16, mz + 0.012],
+    [mHalfW, my + smileY - jawDrop * 0.18, mz - 0.065]
+  ]);
+
+  const lowerOuter = projLoop([
+    [mHalfW, my + smileY - jawDrop * 0.18, mz - 0.065],
+    [mHalfW * 0.58, my - 0.030 - mOpen * 0.88 - jawDrop * 0.45, mz + 0.006],
+    [0.0, my - 0.042 - mOpen * 1.02 - jawDrop * 0.52, mz + 0.026],
+    [-mHalfW * 0.58, my - 0.030 - mOpen * 0.88 - jawDrop * 0.45, mz + 0.006],
+    [-mHalfW, my + smileY - jawDrop * 0.18, mz - 0.065]
+  ]);
+
+  const innerMouth = projLoop([
+    [-mHalfW * 0.86, my + smileY * 0.8 - jawDrop * 0.18, mz - 0.045],
+    [-mHalfW * 0.38, my + 0.008 + mOpen * 0.12, mz + 0.018],
+    [0.0, my + 0.006 + mOpen * 0.12, mz + 0.022],
+    [mHalfW * 0.38, my + 0.008 + mOpen * 0.12, mz + 0.018],
+    [mHalfW * 0.86, my + smileY * 0.8 - jawDrop * 0.18, mz - 0.045],
+    [mHalfW * 0.42, my - 0.006 - mOpen * 0.82 - jawDrop * 0.42, mz + 0.012],
+    [0.0, my - 0.010 - mOpen * 0.92 - jawDrop * 0.48, mz + 0.018],
+    [-mHalfW * 0.42, my - 0.006 - mOpen * 0.82 - jawDrop * 0.42, mz + 0.012]
+  ]);
+
+  // Collar holographic emitter rings
+  const collarRings = [-0.88, -1.04, -1.18].map((ry, idx) => {
+    const rad = 0.42 + idx * 0.15;
+    const pts = [];
+    for (let k = 0; k <= 28; k++) {
+      const a = (k / 28) * Math.PI * 2 + pose.time * (idx % 2 === 0 ? 0.25 : -0.2);
+      pts.push(proj3(Math.cos(a) * rad, ry, Math.sin(a) * rad - 0.10));
+    }
+    return pts;
+  });
+
+  // Project 920-point particle cloud with rotated 3D normals & O(1) index lookup
+  const pointsById = new Array(RIG_DATA.cloud.length);
+  const points = new Array(RIG_DATA.cloud.length);
+  for (let i = 0; i < RIG_DATA.cloud.length; i++) {
+    const c = RIG_DATA.cloud[i];
+    let px = c.x, py = c.y, pz = c.z;
+    if (c.region === "halo") {
+      const spin = pose.time * 0.22 + c.phase * 0.3;
+      const ca = Math.cos(spin), sa = Math.sin(spin);
+      px = c.x * ca - c.z * sa;
+      pz = c.x * sa + c.z * ca;
+      py = c.y + Math.sin(pose.time * 1.2 + c.phase) * 0.04;
+    } else {
+      py -= jawDrop * c.jawWeight;
+      pz -= jawBack * c.jawWeight;
+    }
+    const pr = rotateAndProject(px, py, pz, rot, cx, cy, scale);
+
+    // Rotate particle normal for 3D key/rim shading
+    const nx1 = c.nx * rot.cz - c.ny * rot.sz;
+    const ny1 = c.nx * rot.sz + c.ny * rot.cz;
+    const nz1 = c.nz;
+    const ny2 = ny1 * rot.cx - nz1 * rot.sx;
+    const nz2 = ny1 * rot.sx + nz1 * rot.cx;
+    const wnx = nx1 * rot.cy + nz2 * rot.sy;
+    const wnz = -nx1 * rot.sy + nz2 * rot.cy;
+    const wny = ny2;
+
+    const keyDot = Math.max(0, wnx * keyL.x + wny * keyL.y + wnz * keyL.z);
+    const rimDot = Math.max(0, wnx * rimL.x + wny * rimL.y + wnz * rimL.z);
+    const rim = Math.pow(1 - Math.max(0, wnz), 1.65);
+
+    const ptObj = {
+      idx: i,
+      lx: px, ly: py, lz: pz,
+      wx: pr.wx, wy: pr.wy, wz: pr.wz,
+      wnx, wny, wnz,
+      keyDot, rimDot, rim,
+      sx: pr.sx, sy: pr.sy, persp: pr.persp,
+      size: c.size, phase: c.phase, region: c.region
+    };
+    pointsById[i] = ptObj;
+    points[i] = ptObj;
+  }
+  points.sort((a, b) => a.wz - b.wz);
+
+  return {
+    cx, cy, scale,
+    project3D: proj3,
+    tris: projectedTris,
+    points,
+    pointsById,
+    eyeL: buildEye(-1),
+    eyeR: buildEye(1),
+    browL: buildBrow(-1),
+    browR: buildBrow(1),
+    noseBridge,
+    noseWings,
+    upperOuter,
+    lowerOuter,
+    innerMouth,
+    collarRings,
+    mouthState: m
+  };
+}
+
+
+// === MODULE: 20-audio-sync.js ===
+// 20-audio-sync.js — Web Audio WAV player, Studio/Hologram/Retro vocal mastering DSP chain
+// (De-Box EQ, Warm Chest EQ, 4x Oversampled Tube Harmonic Exciter, Broadcast Compressor,
+// Procedural Stereo Velvet-Room & Chamber ConvolverReverb, Stereo Haas Widener),
+// AnalyserNode FFT telemetry, 22-viseme coarticulation solver, and standalone Web Speech fallback.
+
+const VOCAL_FX_PRESETS = {
+  "studio-warm": {
+    label: "FX: Studio Warm",
+    hpHz: 78,
+    chestHz: 175, chestGain: 3.2,
+    deBoxHz: 3150, deBoxGain: -3.6,
+    deEssGain: -2.8,
+    airGain: 2.6,
+    exciterMix: 0.19,
+    haasMix: 0.05,
+    tapeEchoMix: 0.0,
+    studioRevMix: 0.16,
+    chamberRevMix: 0.0,
+    lowpassHz: 16500,
+    makeupGain: 1.18
+  },
+  "hologram": {
+    label: "FX: Hologram AI",
+    hpHz: 85,
+    chestHz: 180, chestGain: 2.6,
+    deBoxHz: 3100, deBoxGain: -3.1,
+    deEssGain: -2.4,
+    airGain: 3.4,
+    exciterMix: 0.25,
+    haasMix: 0.15,
+    tapeEchoMix: 0.0,
+    studioRevMix: 0.06,
+    chamberRevMix: 0.20,
+    lowpassHz: 17500,
+    makeupGain: 1.18
+  },
+  "retro-comms": {
+    label: "FX: Retro Tape",
+    hpHz: 155,
+    chestHz: 235, chestGain: 2.8,
+    deBoxHz: 3000, deBoxGain: -3.2,
+    deEssGain: -3.2,
+    airGain: 0.5,
+    exciterMix: 0.30,
+    haasMix: 0.0,
+    tapeEchoMix: 0.12,
+    studioRevMix: 0.14,
+    chamberRevMix: 0.0,
+    lowpassHz: 5400,
+    makeupGain: 1.22
+  },
+  "clean": {
+    label: "FX: Clean / Dry",
+    hpHz: 65,
+    chestHz: 175, chestGain: 0.0,
+    deBoxHz: 3150, deBoxGain: 0.0,
+    deEssGain: 0.0,
+    airGain: 0.0,
+    exciterMix: 0.0,
+    haasMix: 0.0,
+    tapeEchoMix: 0.0,
+    studioRevMix: 0.0,
+    chamberRevMix: 0.0,
+    lowpassHz: 20000,
+    makeupGain: 1.0
+  }
+};
+
+function makeWarmTriodeCurve(drive) {
+  const n = 2048;
+  const curve = new Float32Array(n);
+  const k = Math.max(0.2, drive);
+  const norm = Math.tanh(k);
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / (n - 1) - 1;
+    // Slight asymmetric even-harmonic tube warmth
+    const asym = x + 0.08 * x * x - 0.04;
+    curve[i] = Math.tanh(asym * k) / norm;
+  }
+  return curve;
+}
+
+function buildProceduralImpulse(ctx, durationSec, preDelaySec, dampHz, seedBase) {
+  const rate = ctx.sampleRate;
+  const len = Math.max(1, Math.floor(rate * durationSec));
+  const preSamples = Math.floor(rate * preDelaySec);
+  const buf = ctx.createBuffer(2, len, rate);
+
+  // One-pole lowpass coefficient for natural warm wall absorption
+  const rc = 1 / (2 * Math.PI * Math.max(400, dampHz));
+  const dt = 1 / rate;
+  const alpha = dt / (rc + dt);
+
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buf.getChannelData(ch);
+    let seed = (seedBase + ch * 7919) >>> 0;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return (seed / 4294967296) * 2 - 1;
+    };
+
+    let lp = 0;
+    // Discrete early studio reflections (first 45 ms after pre-delay)
+    const earlyTaps = ch === 0
+      ? [[0.004, 0.42], [0.011, -0.31], [0.019, 0.25], [0.029, -0.19], [0.039, 0.15]]
+      : [[0.006, 0.40], [0.014, -0.29], [0.022, 0.24], [0.033, -0.18], [0.043, 0.14]];
+    for (const [sec, gain] of earlyTaps) {
+      const idx = preSamples + Math.floor(sec * rate);
+      if (idx < len) data[idx] += gain;
+    }
+
+    for (let i = preSamples; i < len; i++) {
+      const u = (i - preSamples) / Math.max(1, len - preSamples);
+      const env = Math.pow(1 - u, 2.85) * Math.exp(-u * 3.4);
+      // Velvet-like sparse + diffuse tail
+      const n = rand() * 0.65;
+      lp += alpha * (n - lp);
+      data[i] += lp * env * 0.52;
+    }
+  }
+  return buf;
+}
+
+function textToApproxVisemes(text, estDurationMs) {
+  const clean = String(text || "").trim();
+  if (!clean) return { visemes: [{ ms: 0, d: 200, v: 0 }], words: [], durationMs: 200 };
+
+  const tokens = [];
+  const re = /\S+/g;
+  let m;
+  while ((m = re.exec(clean)) !== null) {
+    tokens.push({ t: m[0], i: m.index, l: m[0].length });
+  }
+  const totalChars = Math.max(1, tokens.reduce((s, w) => s + w.l + 1, 0));
+  const totalMs = estDurationMs || Math.max(1100, tokens.length * 340);
+
+  const visemes = [];
+  const words = [];
+  let cursorMs = 40;
+
+  function charPairToViseme(w, idx) {
+    const two = w.slice(idx, idx + 2);
+    const ch = w[idx];
+    if (two === "sh" || two === "ch" || two === "zh") return [16, 2];
+    if (two === "th") return [17, 2];
+    if (two === "oo" || two === "ou") return [7, 2];
+    if (two === "ee" || two === "ea") return [6, 2];
+    if (two === "oa" || two === "ow") return [8, 2];
+    if ("pbm".includes(ch)) return [21, 1];
+    if ("fv".includes(ch)) return [18, 1];
+    if ("szc".includes(ch)) return [15, 1];
+    if ("tdn".includes(ch)) return [19, 1];
+    if ("kgq".includes(ch)) return [20, 1];
+    if (ch === "w" || ch === "u") return [7, 1];
+    if (ch === "r") return [13, 1];
+    if (ch === "l") return [14, 1];
+    if (ch === "o") return [8, 1];
+    if (ch === "a") return [2, 1];
+    if (ch === "e") return [4, 1];
+    if (ch === "i" || ch === "y") return [6, 1];
+    return [12, 1];
+  }
+
+  for (const tok of tokens) {
+    const wordDur = Math.max(140, ((tok.l + 1) / totalChars) * (totalMs - 100));
+    words.push({ ms: Math.round(cursorMs), i: tok.i, l: tok.l, t: tok.t });
+
+    const letters = tok.t.toLowerCase().replace(/[^a-z]/g, "");
+    if (!letters) {
+      visemes.push({ ms: Math.round(cursorMs), d: Math.round(wordDur), v: 0 });
+      cursorMs += wordDur;
+      continue;
+    }
+
+    const phones = [];
+    for (let k = 0; k < letters.length; ) {
+      const [vid, step] = charPairToViseme(letters, k);
+      phones.push(vid);
+      k += step;
+    }
+    const segDur = (wordDur * 0.86) / phones.length;
+    for (let p = 0; p < phones.length; p++) {
+      visemes.push({
+        ms: Math.round(cursorMs + p * segDur),
+        d: Math.max(35, Math.round(segDur)),
+        v: phones[p]
+      });
+    }
+    const pauseStart = cursorMs + wordDur * 0.86;
+    const punctPause = /[.,!?;:]$/.test(tok.t) ? 110 : 0;
+    visemes.push({ ms: Math.round(pauseStart), d: Math.round(wordDur * 0.14 + punctPause), v: 0 });
+    cursorMs += wordDur + punctPause;
+  }
+  visemes.push({ ms: Math.round(cursorMs), d: 180, v: 0 });
+  return { visemes, words, durationMs: Math.round(cursorMs + 180) };
+}
+
+class AudioSyncController {
+  constructor() {
+    this.ctx = null;
+    this.nodes = null;
+    this.analyser = null;
+    this.freqData = new Uint8Array(128);
+    this.waveData = new Uint8Array(128);
+    this.fxPreset = "retro-comms";
+
+    this.sourceNode = null;
+    this.playing = false;
+    this.mode = "idle"; // "idle" | "webaudio" | "standalone"
+    this.startCtxTime = 0;
+    this.standaloneStartMs = 0;
+    this.standaloneOffsetMs = 0;
+
+    this.currentUtterance = null;
+    this.lastBuffer = null;
+
+    this.smoothMouth = { open: 0, wide: 0, round: 0, press: 0.08, teeth: 0 };
+    this.smoothEnergy = 0;
+    this.onStateChange = null;
+  }
+
+  ensureContext() {
+    if (this.ctx) return this.ctx;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    const ctx = new AC();
+    this.ctx = ctx;
+
+    // Master analyser -> destination
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.72;
+    analyser.connect(ctx.destination);
+    this.analyser = analyser;
+
+    // 1. Subtractive & Warmth Vocal EQ chain
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+
+    const chest = ctx.createBiquadFilter();
+    chest.type = "peaking";
+    chest.Q.value = 0.85;
+
+    const deBox = ctx.createBiquadFilter();
+    deBox.type = "peaking";
+    deBox.Q.value = 1.35;
+
+    const deEss = ctx.createBiquadFilter();
+    deEss.type = "peaking";
+    deEss.frequency.value = 6400;
+    deEss.Q.value = 1.55;
+
+    const airShelf = ctx.createBiquadFilter();
+    airShelf.type = "highshelf";
+    airShelf.frequency.value = 7600;
+
+    const toneLp = ctx.createBiquadFilter();
+    toneLp.type = "lowpass";
+    toneLp.Q.value = 0.55;
+
+    hp.connect(chest);
+    chest.connect(deBox);
+    deBox.connect(deEss);
+    deEss.connect(airShelf);
+    airShelf.connect(toneLp);
+
+    // 2. Parallel 4x-oversampled Tube Harmonic Exciter (reconstructs warm upper harmonics)
+    const exciterHp = ctx.createBiquadFilter();
+    exciterHp.type = "highpass";
+    exciterHp.frequency.value = 1850;
+
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = makeWarmTriodeCurve(1.85);
+    shaper.oversample = "4x";
+
+    const exciterLp = ctx.createBiquadFilter();
+    exciterLp.type = "lowpass";
+    exciterLp.frequency.value = 12500;
+
+    const exciterGain = ctx.createGain();
+    deBox.connect(exciterHp);
+    exciterHp.connect(shaper);
+    shaper.connect(exciterLp);
+    exciterLp.connect(exciterGain);
+
+    // 3. Broadcast Vocal Compressor & Makeup Bus
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -21;
+    comp.knee.value = 18;
+    comp.ratio.value = 3.2;
+    comp.attack.value = 0.006;
+    comp.release.value = 0.14;
+
+    const makeup = ctx.createGain();
+    toneLp.connect(comp);
+    exciterGain.connect(comp);
+    comp.connect(makeup);
+
+    // Center dry intelligible feed -> analyser
+    const dryGain = ctx.createGain();
+    dryGain.gain.value = 0.90;
+    makeup.connect(dryGain);
+    dryGain.connect(analyser);
+
+    // 4. Stereo Haas Micro-Widener (panned L/R so center never comb-rings)
+    const haasGain = ctx.createGain();
+    const haasLp = ctx.createBiquadFilter();
+    haasLp.type = "lowpass";
+    haasLp.frequency.value = 4800;
+    makeup.connect(haasLp);
+
+    const makeStereoTap = (delaySec, lfoHz, depth, panVal) => {
+      const d = ctx.createDelay(0.05);
+      d.delayTime.value = delaySec;
+      const lfo = ctx.createOscillator();
+      lfo.type = "sine";
+      lfo.frequency.value = lfoHz;
+      const lg = ctx.createGain();
+      lg.gain.value = depth;
+      lfo.connect(lg);
+      lg.connect(d.delayTime);
+      lfo.start();
+      const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+      if (pan.pan) pan.pan.value = panVal;
+      haasLp.connect(d);
+      d.connect(pan);
+      pan.connect(haasGain);
+    };
+    makeStereoTap(0.0075, 0.37, 0.0006, -0.68);
+    makeStereoTap(0.0125, 0.43, 0.0007, 0.68);
+    haasGain.connect(analyser);
+
+    // 5. Retro Analog Tape Slap-Echo
+    const echoDelay = ctx.createDelay(0.25);
+    echoDelay.delayTime.value = 0.092;
+    const echoLp = ctx.createBiquadFilter();
+    echoLp.type = "lowpass";
+    echoLp.frequency.value = 2800;
+    const echoFb = ctx.createGain();
+    echoFb.gain.value = 0.16;
+    const tapeEchoGain = ctx.createGain();
+    makeup.connect(echoDelay);
+    echoDelay.connect(echoLp);
+    echoLp.connect(echoFb);
+    echoFb.connect(echoDelay);
+    echoLp.connect(tapeEchoGain);
+    tapeEchoGain.connect(analyser);
+
+    // 6. Procedural Studio Booth & Hologram Chamber Convolution Reverbs
+    const studioConv = ctx.createConvolver();
+    studioConv.buffer = buildProceduralImpulse(ctx, 0.38, 0.013, 4200, 1337);
+    const studioRevGain = ctx.createGain();
+    makeup.connect(studioConv);
+    studioConv.connect(studioRevGain);
+    studioRevGain.connect(analyser);
+
+    const chamberConv = ctx.createConvolver();
+    chamberConv.buffer = buildProceduralImpulse(ctx, 0.64, 0.019, 5800, 9001);
+    const chamberRevGain = ctx.createGain();
+    makeup.connect(chamberConv);
+    chamberConv.connect(chamberRevGain);
+    chamberRevGain.connect(analyser);
+
+    this.inputBus = hp;
+    this.nodes = {
+      hp, chest, deBox, deEss, airShelf, toneLp,
+      exciterGain, makeup, haasGain, tapeEchoGain,
+      studioRevGain, chamberRevGain
+    };
+    this._applyPresetParams(true);
+    return ctx;
+  }
+
+  _applyPresetParams(immediate) {
+    const p = VOCAL_FX_PRESETS[this.fxPreset] || VOCAL_FX_PRESETS["retro-comms"];
+    if (!this.nodes || !this.ctx) return;
+    const n = this.nodes;
+    const t = this.ctx.currentTime;
+    const tau = immediate ? 0.001 : 0.035;
+
+    n.hp.frequency.setTargetAtTime(p.hpHz, t, tau);
+    n.chest.frequency.setTargetAtTime(p.chestHz, t, tau);
+    n.chest.gain.setTargetAtTime(p.chestGain, t, tau);
+    n.deBox.frequency.setTargetAtTime(p.deBoxHz, t, tau);
+    n.deBox.gain.setTargetAtTime(p.deBoxGain, t, tau);
+    n.deEss.gain.setTargetAtTime(p.deEssGain, t, tau);
+    n.airShelf.gain.setTargetAtTime(p.airGain, t, tau);
+    n.toneLp.frequency.setTargetAtTime(p.lowpassHz, t, tau);
+
+    n.exciterGain.gain.setTargetAtTime(p.exciterMix, t, tau);
+    n.haasGain.gain.setTargetAtTime(p.haasMix, t, tau);
+    n.tapeEchoGain.gain.setTargetAtTime(p.tapeEchoMix, t, tau);
+    n.studioRevGain.gain.setTargetAtTime(p.studioRevMix, t, tau);
+    n.chamberRevGain.gain.setTargetAtTime(p.chamberRevMix, t, tau);
+    n.makeup.gain.setTargetAtTime(p.makeupGain, t, tau);
+  }
+
+  setFxPreset(presetId) {
+    if (VOCAL_FX_PRESETS[presetId]) {
+      this.fxPreset = presetId;
+      this._applyPresetParams(false);
+    }
+  }
+
+  setSciFiFx(enabled) {
+    this.setFxPreset(enabled ? "retro-comms" : "clean");
+  }
+
+  async unlockAudio() {
+    const ctx = this.ensureContext();
+    if (ctx && ctx.state === "suspended") {
+      try { await ctx.resume(); } catch (_) {}
+    }
+    return ctx ? ctx.state : "unavailable";
+  }
+
+  isSuspended() {
+    return !!(this.ctx && this.ctx.state === "suspended");
+  }
+
+  stop() {
+    if (this.sourceNode) {
+      try { this.sourceNode.onended = null; this.sourceNode.stop(); } catch (_) {}
+      this.sourceNode = null;
+    }
+    if (typeof window.speechSynthesis !== "undefined") {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+    this.playing = false;
+    this.mode = "idle";
+    if (this.onStateChange) this.onStateChange();
+  }
+
+  async playServerUtterance(utterance) {
+    this.stop();
+    this.currentUtterance = utterance;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const res = await fetch(utterance.audioUrl, { cache: "no-store" });
+    if (!res.ok) throw new Error("Failed to fetch latest WAV audio");
+    const arr = await res.arrayBuffer();
+    const audioBuf = await ctx.decodeAudioData(arr);
+    this.lastBuffer = audioBuf;
+
+    if (ctx.state === "suspended") {
+      try { await ctx.resume(); } catch (_) {}
+    }
+
+    this._startBufferPlayback(audioBuf);
+  }
+
+  _startBufferPlayback(audioBuf) {
+    const ctx = this.ensureContext();
+    if (!ctx || !audioBuf) return;
+    const src = ctx.createBufferSource();
+    src.buffer = audioBuf;
+    src.connect(this.inputBus);
+    this.sourceNode = src;
+    this.startCtxTime = ctx.currentTime + 0.02;
+    this.playing = true;
+    this.mode = "webaudio";
+    src.onended = () => {
+      if (this.sourceNode === src) {
+        this.playing = false;
+        this.mode = "idle";
+        this.sourceNode = null;
+        if (this.onStateChange) this.onStateChange();
+      }
+    };
+    src.start(this.startCtxTime);
+    if (this.onStateChange) this.onStateChange();
+  }
+
+  replay() {
+    if (!this.currentUtterance) return;
+    if (this.lastBuffer && !this.currentUtterance.standalone) {
+      this.stop();
+      this.unlockAudio().then(() => this._startBufferPlayback(this.lastBuffer));
+    } else {
+      this.speakStandalone(this.currentUtterance.text, this.currentUtterance.voice);
+    }
+  }
+
+  speakStandalone(text, voiceName) {
+    this.stop();
+    const approx = textToApproxVisemes(text);
+    this.currentUtterance = {
+      id: "standalone-" + Date.now(),
+      text,
+      voice: voiceName || "Browser Speech",
+      durationMs: approx.durationMs,
+      visemes: approx.visemes,
+      words: approx.words,
+      standalone: true
+    };
+    this.lastBuffer = null;
+    this.standaloneStartMs = performance.now();
+    this.standaloneOffsetMs = 0;
+    this.playing = true;
+    this.mode = "standalone";
+
+    if (typeof window.speechSynthesis !== "undefined") {
+      const u = new SpeechSynthesisUtterance(text);
+      const voices = window.speechSynthesis.getVoices();
+      if (voiceName && voices.length) {
+        const hit = voices.find((v) => v.name === voiceName);
+        if (hit) u.voice = hit;
+      }
+      u.onboundary = (ev) => {
+        if (ev.name === "word" && typeof ev.charIndex === "number") {
+          const w = approx.words.find((item) => Math.abs(item.i - ev.charIndex) <= 2);
+          if (w) {
+            const actualElapsed = performance.now() - this.standaloneStartMs;
+            this.standaloneOffsetMs = w.ms - actualElapsed;
+          }
+        }
+      };
+      u.onend = () => {
+        this.playing = false;
+        this.mode = "idle";
+        if (this.onStateChange) this.onStateChange();
+      };
+      window.speechSynthesis.speak(u);
+    } else {
+      setTimeout(() => {
+        if (this.mode === "standalone") {
+          this.playing = false;
+          this.mode = "idle";
+        }
+      }, approx.durationMs);
+    }
+    if (this.onStateChange) this.onStateChange();
+  }
+
+  sample(dt, overrideElapsedMs) {
+    let elapsedMs = -1;
+    if (typeof overrideElapsedMs === "number") {
+      elapsedMs = overrideElapsedMs;
+    } else if (this.playing && this.mode === "webaudio" && this.ctx) {
+      elapsedMs = Math.max(0, (this.ctx.currentTime - this.startCtxTime) * 1000);
+    } else if (this.playing && this.mode === "standalone") {
+      elapsedMs = Math.max(0, performance.now() - this.standaloneStartMs + this.standaloneOffsetMs);
+      if (this.currentUtterance && elapsedMs > this.currentUtterance.durationMs + 250) {
+        this.playing = false;
+        this.mode = "idle";
+      }
+    }
+
+    let rms = 0, low = 0, high = 0;
+    const wave = new Float32Array(64);
+    if ((this.playing && this.mode === "webaudio" && this.analyser) || typeof overrideElapsedMs === "number") {
+      if (this.analyser && typeof overrideElapsedMs !== "number") {
+        this.analyser.getByteFrequencyData(this.freqData);
+        this.analyser.getByteTimeDomainData(this.waveData);
+        let sumSq = 0;
+        for (let i = 0; i < 64; i++) {
+          const v = (this.waveData[i * 2] - 128) / 128;
+          wave[i] = v;
+          sumSq += v * v;
+        }
+        rms = Math.min(1, Math.sqrt(sumSq / 64) * 3.1);
+        for (let i = 1; i < 12; i++) low += this.freqData[i];
+        for (let i = 18; i < 56; i++) high += this.freqData[i];
+        low = Math.min(1, low / (11 * 210));
+        high = Math.min(1, high / (38 * 170));
+      }
+    }
+
+    let target = VISEME_TARGETS[0];
+    let activeVisemeId = 0;
+    let activeWordIdx = -1;
+    let progress = 0;
+
+    const utt = this.currentUtterance;
+    if (utt && elapsedMs >= 0) {
+      progress = utt.durationMs > 0 ? Math.min(1, elapsedMs / utt.durationMs) : 0;
+      const vs = utt.visemes || [];
+      for (let i = vs.length - 1; i >= 0; i--) {
+        if (elapsedMs >= vs[i].ms) {
+          activeVisemeId = vs[i].v;
+          const curT = visemeTarget(vs[i].v);
+          const nextV = vs[i + 1];
+          if (nextV && vs[i].d > 0) {
+            const localT = Math.min(1, Math.max(0, (elapsedMs - vs[i].ms) / Math.max(25, vs[i].d)));
+            const blend = localT > 0.65 ? (localT - 0.65) / 0.35 : 0;
+            const nxtT = visemeTarget(nextV.v);
+            target = {
+              open: curT.open + (nxtT.open - curT.open) * blend,
+              wide: curT.wide + (nxtT.wide - curT.wide) * blend,
+              round: curT.round + (nxtT.round - curT.round) * blend,
+              press: curT.press + (nxtT.press - curT.press) * blend,
+              teeth: curT.teeth + (nxtT.teeth - curT.teeth) * blend
+            };
+          } else {
+            target = curT;
+          }
+          break;
+        }
+      }
+
+      const ws = utt.words || [];
+      for (let i = ws.length - 1; i >= 0; i--) {
+        if (elapsedMs >= ws[i].ms) {
+          activeWordIdx = i;
+          break;
+        }
+      }
+
+      if (this.mode === "standalone" || typeof overrideElapsedMs === "number") {
+        rms = target.open * 0.72 + (activeVisemeId > 0 ? 0.16 : 0);
+        low = target.open * 0.68;
+        high = target.teeth * 0.65;
+        for (let i = 0; i < 64; i++) {
+          wave[i] = Math.sin(i * 0.38 + elapsedMs * 0.035) * rms * 0.65;
+        }
+      }
+    }
+
+    const rate = target.open > this.smoothMouth.open ? 22 : 15;
+    const alpha = typeof overrideElapsedMs === "number" ? 1 : 1 - Math.exp(-rate * Math.min(0.06, dt));
+    const microBoost = rms * 0.12 * (1 - target.press);
+
+    this.smoothMouth.open += (Math.min(1, target.open + microBoost) - this.smoothMouth.open) * alpha;
+    this.smoothMouth.wide += (target.wide - this.smoothMouth.wide) * alpha;
+    this.smoothMouth.round += (target.round - this.smoothMouth.round) * alpha;
+    this.smoothMouth.press += (target.press - this.smoothMouth.press) * alpha;
+    this.smoothMouth.teeth += (target.teeth - this.smoothMouth.teeth) * alpha;
+    this.smoothEnergy += (rms - this.smoothEnergy) * (typeof overrideElapsedMs === "number" ? 1 : 0.25);
+
+    return {
+      speaking: elapsedMs >= 0 && (this.playing || typeof overrideElapsedMs === "number"),
+      elapsedMs: Math.max(0, elapsedMs),
+      progress,
+      visemeId: activeVisemeId,
+      activeWordIdx,
+      rms: this.smoothEnergy,
+      low,
+      high,
+      wave,
+      mouth: { ...this.smoothMouth }
+    };
+  }
+}
+
+
+// === MODULE: 25-brain-atom.js ===
+// 25-brain-atom.js — Animated 3D Phosphorus (31_15 P) Cerebral Atom for Holographic Sci-Fi
+// Element 15: Phosphorus (shells 2·8·5 = 15 electrons, 15 protons + 16 neutrons = 31 nucleons).
+// Historically known in neuroscience as "the element of thought" ("Ohne Phosphor, kein Gedanke"):
+// first isolated from brain tissue (1719), powers neuronal ATP, myelin phospholipids, and synaptic
+// signaling, and literally means "Light-Bearer" (Greek Phosphoros).
+
+const BRAIN_ATOM_DATA = (function buildPhosphorusAtom() {
+  const center = { x: 0.0, y: 0.565, z: -0.025 };
+  const rng = mulberry32(15031);
+
+  // 31 nucleons in 31P nucleus: 15 protons + 16 neutrons in a compact 3D golden-spiral cluster
+  const nucleons = [];
+  const totalNucleons = 31;
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < totalNucleons; i++) {
+    const u = (i + 0.5) / totalNucleons;
+    const ny = 1 - 2 * u;
+    const radAtY = Math.sqrt(Math.max(0, 1 - ny * ny));
+    const theta = goldenAngle * i + (rng() - 0.5) * 0.25;
+    // Concentric nuclear shell packing (inner core + outer skin)
+    const shellR = i < 7 ? 0.018 + rng() * 0.014 : 0.036 + rng() * 0.024;
+    nucleons.push({
+      x: Math.cos(theta) * radAtY * shellR,
+      y: ny * shellR,
+      z: Math.sin(theta) * radAtY * shellR,
+      isProton: i % 2 === 0 && nucleons.filter((n) => n.isProton).length < 15,
+      size: 0.88 + rng() * 0.30
+    });
+  }
+
+  // Exact 15-electron configuration of Phosphorus (1s2 | 2s2 2p6 | 3s2 3p3 -> 2 · 8 · 5):
+  //   - K-shell (n=1): 1 inner ring (2 electrons)
+  //   - L-shell (n=2): 2 crossed subshell rings (4 + 4 = 8 electrons)
+  //   - M-shell (n=3): 3 gyroscopic 60-deg Rutherford/Sommerfeld valence rings (2 + 2 + 1 = 5 electrons)
+  const orbitals = [
+    {
+      shell: 1, rx: 0.112, rz: 0.106,
+      tiltX: 0.34, tiltY: 0.18, tiltZ: 0.12,
+      speed: 2.65, count: 2, phase0: 0.20,
+      ringRgb: "185, 248, 255", coreHex: "#ffffff", glowHex: "#5ef0ff", trailSpan: 0.42, eSize: 2.2
+    },
+    {
+      shell: 2, rx: 0.215, rz: 0.172,
+      tiltX: 0.82, tiltY: 0.28, tiltZ: 0.46,
+      speed: -1.62, count: 4, phase0: 0.55,
+      ringRgb: "41, 227, 255", coreHex: "#e8fbff", glowHex: "#29e3ff", trailSpan: 0.48, eSize: 2.5
+    },
+    {
+      shell: 2, rx: 0.215, rz: 0.172,
+      tiltX: -0.78, tiltY: -0.34, tiltZ: -0.52,
+      speed: 1.46, count: 4, phase0: 1.15,
+      ringRgb: "94, 240, 255", coreHex: "#e8fbff", glowHex: "#29e3ff", trailSpan: 0.48, eSize: 2.5
+    },
+    {
+      shell: 3, rx: 0.352, rz: 0.146,
+      tiltX: 0.48, tiltY: 0.10, tiltZ: 0.00,
+      speed: 1.18, count: 2, phase0: 0.10,
+      ringRgb: "255, 56, 184", coreHex: "#ffffff", glowHex: "#ff38b8", trailSpan: 0.62, eSize: 3.1
+    },
+    {
+      shell: 3, rx: 0.352, rz: 0.146,
+      tiltX: -0.44, tiltY: -0.16, tiltZ: Math.PI / 3,
+      speed: -1.06, count: 2, phase0: 1.35,
+      ringRgb: "41, 227, 255", coreHex: "#ffffff", glowHex: "#29e3ff", trailSpan: 0.62, eSize: 3.1
+    },
+    {
+      shell: 3, rx: 0.352, rz: 0.146,
+      tiltX: 0.52, tiltY: 0.22, tiltZ: (Math.PI * 2) / 3,
+      speed: 1.32, count: 1, phase0: 2.45,
+      ringRgb: "255, 118, 218", coreHex: "#fff6d6", glowHex: "#ff38b8", trailSpan: 0.74, eSize: 3.5
+    }
+  ];
+
+  // 8 inner-cortex synaptic anchor targets around the cerebral vault
+  const cortexNodes = [
+    { x: -0.42, y: 0.44, z:  0.42, phase: 0.1 }, // Left prefrontal
+    { x:  0.42, y: 0.44, z:  0.42, phase: 1.4 }, // Right prefrontal
+    { x: -0.54, y: 0.54, z:  0.04, phase: 2.3 }, // Left temporal/motor
+    { x:  0.54, y: 0.54, z:  0.04, phase: 3.6 }, // Right temporal/motor
+    { x: -0.38, y: 0.82, z:  0.12, phase: 0.8 }, // Left parietal dome
+    { x:  0.38, y: 0.82, z:  0.12, phase: 4.5 }, // Right parietal dome
+    { x: -0.34, y: 0.60, z: -0.42, phase: 5.1 }, // Left occipital
+    { x:  0.34, y: 0.60, z: -0.42, phase: 2.9 }  // Right occipital
+  ];
+
+  return { center, nucleons, orbitals, cortexNodes };
+})();
+
+const brainAtomAnim = {
+  lastTime: null,
+  phase: 0
+};
+
+function evalOrbitalPoint3D(orb, angle, precessYaw, precessPitch) {
+  // Base ellipse in orbital XZ plane
+  let x = Math.cos(angle) * orb.rx;
+  let y = 0;
+  let z = Math.sin(angle) * orb.rz;
+
+  // Tilt X
+  const cx = Math.cos(orb.tiltX + precessPitch), sx = Math.sin(orb.tiltX + precessPitch);
+  let y1 = y * cx - z * sx;
+  let z1 = y * sx + z * cx;
+  let x1 = x;
+
+  // Roll Z (creates the 0 / 60 / 120 deg atomic rosette)
+  const cz = Math.cos(orb.tiltZ), sz = Math.sin(orb.tiltZ);
+  let x2 = x1 * cz - y1 * sz;
+  let y2 = x1 * sz + y1 * cz;
+  let z2 = z1;
+
+  // Precess Yaw Y
+  const cy = Math.cos(orb.tiltY + precessYaw), sy = Math.sin(orb.tiltY + precessYaw);
+  return {
+    x: BRAIN_ATOM_DATA.center.x + x2 * cy + z2 * sy,
+    y: BRAIN_ATOM_DATA.center.y + y2,
+    z: BRAIN_ATOM_DATA.center.z - x2 * sy + z2 * cy
+  };
+}
+
+function computeBrainAtomFrame(head, sync, t) {
+  let dt = brainAtomAnim.lastTime === null ? 1 / 60 : t - brainAtomAnim.lastTime;
+  brainAtomAnim.lastTime = t;
+  if (!Number.isFinite(dt) || dt < 0 || dt > 0.2) dt = 1 / 60;
+
+  // Smooth synaptic acceleration when speaking without any phase jump
+  const excitation = (sync.speaking ? 0.45 : 0) + sync.rms * 1.55 + sync.high * 0.45;
+  brainAtomAnim.phase += dt * (1.0 + excitation);
+  const ph = brainAtomAnim.phase;
+
+  const proj = head.project3D;
+  const c = BRAIN_ATOM_DATA.center;
+  const origin = proj(c.x, c.y, c.z);
+
+  const precessYaw = Math.sin(t * 0.31) * 0.22 + t * 0.14;
+  const precessPitch = Math.cos(t * 0.23) * 0.12;
+
+  // Project 31 tumbling nucleons
+  const nucYaw = ph * 0.55;
+  const nucPitch = ph * 0.38;
+  const cny = Math.cos(nucYaw), sny = Math.sin(nucYaw);
+  const cnx = Math.cos(nucPitch), snx = Math.sin(nucPitch);
+  const breathe = 1 + sync.rms * 0.18 + Math.sin(ph * 3.2) * 0.04;
+
+  const nucleons = BRAIN_ATOM_DATA.nucleons.map((n) => {
+    const x1 = n.x * cny + n.z * sny;
+    const z1 = -n.x * sny + n.z * cny;
+    const y2 = n.y * cnx - z1 * snx;
+    const z2 = n.y * snx + z1 * cnx;
+    const p = proj(c.x + x1 * breathe, c.y + y2 * breathe, c.z + z2 * breathe);
+    return { sx: p.sx, sy: p.sy, wz: p.wz, persp: p.persp, isProton: n.isProton, size: n.size };
+  });
+  nucleons.sort((a, b) => a.wz - b.wz);
+
+  // Project 6 orbitals + all 15 electrons with 3D comet trails
+  const ringSegs = 56;
+  const rings = [];
+  const electrons = [];
+
+  for (let oi = 0; oi < BRAIN_ATOM_DATA.orbitals.length; oi++) {
+    const orb = BRAIN_ATOM_DATA.orbitals[oi];
+    const pts = new Array(ringSegs + 1);
+    for (let s = 0; s <= ringSegs; s++) {
+      const ang = (s / ringSegs) * Math.PI * 2;
+      const p3 = evalOrbitalPoint3D(orb, ang, precessYaw, precessPitch);
+      pts[s] = proj(p3.x, p3.y, p3.z);
+    }
+    rings.push({ orb, pts });
+
+    const dir = Math.sign(orb.speed) || 1;
+    for (let ei = 0; ei < orb.count; ei++) {
+      const headAng = orb.phase0 + (ei / orb.count) * Math.PI * 2 + ph * orb.speed;
+      const head3 = evalOrbitalPoint3D(orb, headAng, precessYaw, precessPitch);
+      const headP = proj(head3.x, head3.y, head3.z);
+
+      const trailSteps = 12;
+      const trail = new Array(trailSteps);
+      for (let ts = 0; ts < trailSteps; ts++) {
+        const frac = ts / (trailSteps - 1);
+        const ta = headAng - dir * orb.trailSpan * (1 - frac);
+        const tp3 = evalOrbitalPoint3D(orb, ta, precessYaw, precessPitch);
+        trail[ts] = proj(tp3.x, tp3.y, tp3.z);
+      }
+
+      electrons.push({
+        orb,
+        sx: headP.sx,
+        sy: headP.sy,
+        wz: headP.wz,
+        persp: headP.persp,
+        trail
+      });
+    }
+  }
+
+  // Project 8 cortical synapse filaments & traveling ATP thought-pulses
+  const synapses = BRAIN_ATOM_DATA.cortexNodes.map((node, idx) => {
+    const endP = proj(node.x, node.y, node.z);
+    const midP = proj(
+      (c.x + node.x) * 0.52,
+      (c.y + node.y) * 0.5 + 0.055 * Math.sin(t * 1.6 + node.phase),
+      (c.z + node.z) * 0.52
+    );
+    const pulseT = (ph * 0.58 + idx * 0.29) % 1;
+    const omt = 1 - pulseT;
+    const px = omt * omt * origin.sx + 2 * omt * pulseT * midP.sx + pulseT * pulseT * endP.sx;
+    const py = omt * omt * origin.sy + 2 * omt * pulseT * midP.sy + pulseT * pulseT * endP.sy;
+    return { endP, midP, px, py, pulseT };
+  });
+
+  return { origin, nucleons, rings, electrons, synapses, excitation };
+}
+
+function drawOrbitalHalf(ctx, rings, zPivot, drawFront, scale, excitation) {
+  for (let r = 0; r < rings.length; r++) {
+    const { orb, pts } = rings[r];
+    const baseAlpha = orb.shell === 3 ? 0.58 : orb.shell === 2 ? 0.36 : 0.44;
+    const alpha = Math.min(0.92, (drawFront ? baseAlpha : baseAlpha * 0.48) + excitation * 0.12);
+    ctx.strokeStyle = `rgba(${orb.ringRgb}, ${alpha.toFixed(3)})`;
+    ctx.lineWidth = (orb.shell === 3 ? 1.55 : 1.05) * (drawFront ? 1.15 : 0.85) * Math.max(0.75, scale / 180);
+
+    ctx.beginPath();
+    let penDown = false;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const isFront = p.wz >= zPivot;
+      if (isFront === drawFront) {
+        if (!penDown) {
+          ctx.moveTo(p.sx, p.sy);
+          penDown = true;
+        } else {
+          ctx.lineTo(p.sx, p.sy);
+        }
+      } else {
+        penDown = false;
+      }
+    }
+    ctx.stroke();
+  }
+}
+
+function drawElectronsHalf(ctx, electrons, zPivot, drawFront, scale) {
+  const sFactor = Math.max(0.72, Math.min(1.45, scale / 165));
+  for (let i = 0; i < electrons.length; i++) {
+    const e = electrons[i];
+    if ((e.wz >= zPivot) !== drawFront) continue;
+
+    // Luminous graduated comet trail
+    const tr = e.trail;
+    for (let k = 1; k < tr.length; k++) {
+      const u = k / (tr.length - 1);
+      ctx.beginPath();
+      ctx.moveTo(tr[k - 1].sx, tr[k - 1].sy);
+      ctx.lineTo(tr[k].sx, tr[k].sy);
+      const tAlpha = (drawFront ? 0.68 : 0.34) * u * u;
+      ctx.strokeStyle = `rgba(${e.orb.ringRgb}, ${tAlpha.toFixed(3)})`;
+      ctx.lineWidth = e.orb.eSize * sFactor * (0.35 + 0.75 * u);
+      ctx.stroke();
+    }
+
+    // Electron outer bloom + hot core
+    const rad = e.orb.eSize * sFactor * e.persp * (drawFront ? 1.08 : 0.82);
+    const halo = ctx.createRadialGradient(e.sx, e.sy, 0, e.sx, e.sy, rad * 3.2);
+    halo.addColorStop(0, e.orb.coreHex);
+    halo.addColorStop(0.35, e.orb.glowHex);
+    halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(e.sx, e.sy, rad * 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = e.orb.coreHex;
+    ctx.beginPath();
+    ctx.arc(e.sx, e.sy, rad * 0.82, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function renderBrainAtomBack(ctx, atom, head, sync) {
+  const { origin, nucleons, rings, electrons, synapses, excitation } = atom;
+  const auraR = head.scale * (0.48 + sync.rms * 0.10);
+
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+
+  // 1. Deep cerebral bioluminescent nebula inside skull vault
+  const aura = ctx.createRadialGradient(origin.sx, origin.sy, auraR * 0.04, origin.sx, origin.sy, auraR);
+  aura.addColorStop(0, `rgba(190, 250, 255, ${(0.32 + sync.rms * 0.22).toFixed(3)})`);
+  aura.addColorStop(0.24, `rgba(41, 227, 255, ${(0.22 + excitation * 0.08).toFixed(3)})`);
+  aura.addColorStop(0.58, `rgba(255, 56, 184, ${(0.10 + sync.high * 0.10).toFixed(3)})`);
+  aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(origin.sx, origin.sy, auraR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. Cortical synapse tendrils & traveling ATP thought-sparks
+  const synAlpha = 0.13 + Math.min(0.26, excitation * 0.14);
+  ctx.lineWidth = 0.9;
+  for (let i = 0; i < synapses.length; i++) {
+    const s = synapses[i];
+    ctx.strokeStyle = i % 2 === 0
+      ? `rgba(41, 227, 255, ${synAlpha.toFixed(3)})`
+      : `rgba(255, 56, 184, ${(synAlpha * 0.85).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(origin.sx, origin.sy);
+    ctx.quadraticCurveTo(s.midP.sx, s.midP.sy, s.endP.sx, s.endP.sy);
+    ctx.stroke();
+
+    // Traveling synaptic packet
+    const pFade = Math.sin(s.pulseT * Math.PI);
+    const pr = Math.max(1.3, head.scale * 0.011) * (0.7 + sync.rms * 0.8);
+    ctx.fillStyle = `rgba(232, 251, 255, ${(pFade * (0.42 + excitation * 0.25)).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(s.px, s.py, pr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 3. Rear orbital ring halves & rear electrons (behind nucleus)
+  drawOrbitalHalf(ctx, rings, origin.wz, false, head.scale, excitation);
+  drawElectronsHalf(ctx, electrons, origin.wz, false, head.scale);
+
+  // 4. 3D 31P Nucleus Cluster (15 cyan-white protons + 16 neon-magenta neutrons)
+  const nucBaseR = Math.max(2.1, head.scale * 0.021);
+  for (let i = 0; i < nucleons.length; i++) {
+    const n = nucleons[i];
+    const nr = nucBaseR * n.size * n.persp;
+    const g = ctx.createRadialGradient(n.sx - nr * 0.28, n.sy - nr * 0.28, nr * 0.1, n.sx, n.sy, nr * 1.35);
+    if (n.isProton) {
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.45, "#4df0ff");
+      g.addColorStop(1, "rgba(18, 95, 165, 0.15)");
+    } else {
+      g.addColorStop(0, "#ffd6f5");
+      g.addColorStop(0.48, "#ff38b8");
+      g.addColorStop(1, "rgba(96, 16, 128, 0.15)");
+    }
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(n.sx, n.sy, nr * 1.25, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function renderBrainAtomFront(ctx, atom, head, sync) {
+  const { origin, rings, electrons, excitation } = atom;
+
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+
+  // Hot nuclear core glint shining through the translucent holographic cranium
+  const glintR = head.scale * (0.085 + sync.rms * 0.035);
+  const glint = ctx.createRadialGradient(origin.sx, origin.sy, 0, origin.sx, origin.sy, glintR);
+  glint.addColorStop(0, `rgba(255, 255, 255, ${(0.55 + sync.rms * 0.30).toFixed(3)})`);
+  glint.addColorStop(0.45, "rgba(41, 227, 255, 0.22)");
+  glint.addColorStop(1, "rgba(255, 56, 184, 0)");
+  ctx.fillStyle = glint;
+  ctx.beginPath();
+  ctx.arc(origin.sx, origin.sy, glintR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Front orbital ring halves & front electrons with glowing trails
+  drawOrbitalHalf(ctx, rings, origin.wz, true, head.scale, excitation);
+  drawElectronsHalf(ctx, electrons, origin.wz, true, head.scale);
+
+  ctx.restore();
+}
+
+
+// === MODULE: 30-style-hologram.js ===
+// 30-style-hologram.js — Style 1: "holographic-scifi"
+// Glass, chrome, and neon cyan (#29e3ff) & magenta (#ff38b8) in deep blue darkness under a HUD.
+
+function strokePoly(ctx, pts, closePath) {
+  if (!pts || pts.length < 2) return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].sx, pts[0].sy);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy);
+  if (closePath) ctx.closePath();
+  ctx.stroke();
+}
+
+function fillPoly(ctx, pts) {
+  if (!pts || pts.length < 3) return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].sx, pts[0].sy);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function formatTimecode(sec) {
+  const totalF = Math.floor(sec * 30);
+  const ff = String(totalF % 30).padStart(2, "0");
+  const ss = String(Math.floor(sec) % 60).padStart(2, "0");
+  const mm = String(Math.floor(sec / 60) % 60).padStart(2, "0");
+  const hh = String(Math.floor(sec / 3600)).padStart(2, "0");
+  return `${hh}:${mm}:${ss}:${ff}`;
+}
+
+function renderHolographicScifi(ctx, w, h, head, sync, state) {
+  const t = state.time;
+
+  // 1. Deep blue darkness + volumetric haze backdrop
+  const bg = ctx.createRadialGradient(head.cx, head.cy * 0.95, head.scale * 0.15, head.cx, head.cy, Math.max(w, h) * 0.78);
+  bg.addColorStop(0, "#092347");
+  bg.addColorStop(0.45, "#041024");
+  bg.addColorStop(1, "#01050d");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Volumetric light rays in haze rising from projector base
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const baseY = head.cy + head.scale * 1.28;
+  const coneGrad = ctx.createLinearGradient(head.cx, baseY, head.cx, head.cy - head.scale * 1.25);
+  coneGrad.addColorStop(0, `rgba(41, 227, 255, ${0.20 + sync.rms * 0.14})`);
+  coneGrad.addColorStop(0.55, "rgba(41, 227, 255, 0.05)");
+  coneGrad.addColorStop(1, "rgba(255, 56, 184, 0.0)");
+  ctx.fillStyle = coneGrad;
+  ctx.beginPath();
+  ctx.moveTo(head.cx - head.scale * 0.45, baseY);
+  ctx.lineTo(head.cx + head.scale * 0.45, baseY);
+  ctx.lineTo(head.cx + head.scale * 1.35, head.cy - head.scale * 1.3);
+  ctx.lineTo(head.cx - head.scale * 1.35, head.cy - head.scale * 1.3);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle magenta counter-haze on right rim
+  const magGlow = ctx.createRadialGradient(
+    head.cx + head.scale * 0.72, head.cy - head.scale * 0.18, 10,
+    head.cx + head.scale * 0.72, head.cy - head.scale * 0.18, head.scale * 1.15
+  );
+  magGlow.addColorStop(0, `rgba(255, 56, 184, ${0.14 + sync.high * 0.12})`);
+  magGlow.addColorStop(1, "rgba(255, 56, 184, 0)");
+  ctx.fillStyle = magGlow;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+
+  // 2. Collar emitter rings
+  ctx.save();
+  for (let i = 0; i < head.collarRings.length; i++) {
+    ctx.strokeStyle = i === 1 ? "rgba(255, 56, 184, 0.55)" : "rgba(41, 227, 255, 0.52)";
+    ctx.lineWidth = i === 0 ? 1.8 : 1.1;
+    strokePoly(ctx, head.collarRings[i], false);
+  }
+  ctx.restore();
+
+  // 2b. Animated 3D Phosphorus (31_15 P) brain atom — interior cranial pass (nucleus, rear shells & cortical synapses)
+  const brainAtom = computeBrainAtomFrame(head, sync, t);
+  renderBrainAtomBack(ctx, brainAtom, head, sync);
+
+  // 3. Glass & chrome holographic facets + wireframe mesh (with translucent crystal cranial window over the brain)
+  ctx.save();
+  for (let i = 0; i < head.tris.length; i++) {
+    const tri = head.tris[i];
+    const cyanAmt = 0.05 + tri.keyDot * 0.24 + tri.rim * 0.20;
+    const magAmt = tri.rimDot * 0.26 + tri.rim * 0.14;
+    const r = Math.round(18 + magAmt * 235 + tri.keyDot * 35);
+    const g = Math.round(45 + cyanAmt * 185);
+    const b = Math.round(85 + cyanAmt * 170 + magAmt * 110);
+    const baseAlpha = tri.region === "neck" ? 0.24 : 0.34 + tri.rim * 0.26;
+    const windowFactor =
+      tri.meanY > 0.21 && tri.nz > 0.20
+        ? Math.min(1, (tri.meanY - 0.21) / 0.22) * Math.min(1, (tri.nz - 0.20) / 0.48)
+        : 0;
+    const alpha = baseAlpha * (1 - 0.72 * windowFactor);
+
+    ctx.beginPath();
+    ctx.moveTo(tri.ax, tri.ay);
+    ctx.lineTo(tri.bx, tri.by);
+    ctx.lineTo(tri.cx, tri.cy);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
+    ctx.fill();
+
+    const wireBoost = 1 - 0.32 * windowFactor;
+    ctx.strokeStyle = tri.rimDot > 0.38
+      ? `rgba(255, 72, 196, ${((0.18 + tri.rim * 0.35) * wireBoost).toFixed(3)})`
+      : `rgba(41, 227, 255, ${((0.12 + tri.keyDot * 0.28 + tri.rim * 0.22) * wireBoost).toFixed(3)})`;
+    ctx.lineWidth = 0.75;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 3b. Animated 3D Phosphorus (31_15 P) brain atom — front valence & L/K orbital arcs shining through crystal skull
+  renderBrainAtomFront(ctx, brainAtom, head, sync);
+
+  // 4. Glowing holographic facial features (eyes, brows, nose, 22-viseme mouth)
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.shadowColor = "#29e3ff";
+  ctx.shadowBlur = 14;
+
+  // Brows & nose ridge
+  ctx.strokeStyle = "rgba(185, 248, 255, 0.88)";
+  ctx.lineWidth = 2.2;
+  strokePoly(ctx, head.browL, false);
+  strokePoly(ctx, head.browR, false);
+
+  ctx.strokeStyle = "rgba(41, 227, 255, 0.72)";
+  ctx.lineWidth = 1.6;
+  strokePoly(ctx, head.noseBridge, false);
+  strokePoly(ctx, head.noseWings, false);
+
+  // Eyes + HUD targeting reticles
+  for (const eye of [head.eyeL, head.eyeR]) {
+    ctx.fillStyle = "rgba(12, 56, 86, 0.65)";
+    fillPoly(ctx, eye.lid);
+    ctx.strokeStyle = "#5ef0ff";
+    ctx.lineWidth = 2.0;
+    strokePoly(ctx, eye.lid, true);
+
+    if (eye.open > 0.18) {
+      const r = eye.radius * Math.min(1, eye.open * 1.15);
+      ctx.beginPath();
+      ctx.arc(eye.iris.sx, eye.iris.sy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = "#29e3ff";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(eye.iris.sx, eye.iris.sy, r * 0.42, 0, Math.PI * 2);
+      ctx.fillStyle = "#e8fbff";
+      ctx.fill();
+    }
+  }
+
+  // Articulated 22-viseme holographic mouth + inner vocal harmonic bars
+  ctx.shadowColor = sync.speaking ? "#ff38b8" : "#29e3ff";
+  ctx.shadowBlur = 16;
+  ctx.fillStyle = `rgba(18, 8, 36, ${0.55 + head.mouthState.open * 0.35})`;
+  fillPoly(ctx, head.innerMouth);
+
+  // Vocal harmonic bars inside mouth when open
+  if (head.mouthState.open > 0.08) {
+    const leftX = head.innerMouth[0].sx;
+    const rightX = head.innerMouth[4].sx;
+    const midY = (head.innerMouth[2].sy + head.innerMouth[6].sy) * 0.5;
+    const maxH = Math.abs(head.innerMouth[6].sy - head.innerMouth[2].sy) * 0.72;
+    const bars = 9;
+    ctx.strokeStyle = "rgba(255, 110, 210, 0.78)";
+    ctx.lineWidth = 2.0;
+    for (let b = 1; b < bars; b++) {
+      const u = b / bars;
+      const bx = leftX + (rightX - leftX) * u;
+      const wv = Math.abs(sync.wave[(b * 6) % 64] || 0.25);
+      const bh = Math.max(1.5, maxH * (0.35 + wv * 0.9) * Math.sin(u * Math.PI));
+      ctx.beginPath();
+      ctx.moveTo(bx, midY - bh * 0.5);
+      ctx.lineTo(bx, midY + bh * 0.5);
+      ctx.stroke();
+    }
+  }
+
+  ctx.strokeStyle = "#29e3ff";
+  ctx.lineWidth = 2.4;
+  strokePoly(ctx, head.upperOuter, false);
+  strokePoly(ctx, head.lowerOuter, false);
+
+  ctx.strokeStyle = "rgba(232, 251, 255, 0.85)";
+  ctx.lineWidth = 1.4;
+  strokePoly(ctx, head.innerMouth, true);
+  ctx.restore();
+
+  // 5. Floating holographic HUD panels, corner brackets, timecode, scanlines & vignette
+  const compact = w < 520;
+  const pad = compact ? 10 : Math.max(18, Math.min(w, h) * 0.032);
+  const brk = compact ? 16 : 26;
+  ctx.save();
+  ctx.strokeStyle = "rgba(41, 227, 255, 0.78)";
+  ctx.lineWidth = compact ? 1.6 : 2;
+  // 4 cyan corner brackets (frame unobstructed viewport or full stage)
+  const corners = [
+    [pad, pad + brk, pad, pad, pad + brk, pad],
+    [w - pad - brk, pad, w - pad, pad, w - pad, pad + brk],
+    [pad, h - pad - brk, pad, h - pad, pad + brk, h - pad],
+    [w - pad - brk, h - pad, w - pad, h - pad, w - pad, h - pad - brk]
+  ];
+  for (const c of corners) {
+    ctx.beginPath();
+    ctx.moveTo(c[0], c[1]);
+    ctx.lineTo(c[2], c[3]);
+    ctx.lineTo(c[4], c[5]);
+    ctx.stroke();
+  }
+
+  // Top-left timecode & bracketed header in #e8fbff with #29e3ff glow
+  ctx.font = compact
+    ? '600 10px "Cascadia Mono", "Consolas", monospace'
+    : '600 12px "Cascadia Mono", "Consolas", monospace';
+  ctx.fillStyle = "#29e3ff";
+  ctx.fillText(
+    compact
+      ? `${formatTimecode(t)} · V${String(sync.visemeId).padStart(2, "0")}`
+      : `TC ${formatTimecode(t)}  //  VISEME-${String(sync.visemeId).padStart(2, "0")}`,
+    pad + 8,
+    pad + (compact ? 15 : 22)
+  );
+
+  ctx.save();
+  ctx.fillStyle = "#e8fbff";
+  ctx.shadowColor = "#29e3ff";
+  ctx.shadowBlur = 10;
+  if (compact) {
+    ctx.font = '600 9.5px "Segoe UI", sans-serif';
+    ctx.textAlign = "left";
+    ctx.fillText(sync.speaking ? "[ VOICE ACTIVE · 15-P ]" : "[ 15-P CORTEX · STANDBY ]", pad + 8, pad + 29);
+  } else {
+    ctx.font = '300 14px "Segoe UI", sans-serif';
+    ctx.textAlign = "right";
+    const statusTag = sync.speaking ? "[ NEURAL VOICE // ACTIVE ]" : "[ HOLOGRAPHIC AI // STANDBY ]";
+    ctx.fillText(statusTag.split("").join(" "), w - pad - 12, pad + 22);
+  }
+  ctx.restore();
+
+  // Side floating waveform & Phosphorus-15 cerebral core panels (when viewport wide enough)
+  if (w > 620) {
+    const pw = Math.min(185, w * 0.20);
+    const px = pad + 12;
+    const py = head.cy - 58;
+    ctx.fillStyle = "rgba(6, 24, 48, 0.42)";
+    ctx.strokeStyle = "rgba(41, 227, 255, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.fillRect(px, py, pw, 112);
+    ctx.strokeRect(px, py, pw, 112);
+
+    ctx.fillStyle = "rgba(232, 251, 255, 0.78)";
+    ctx.font = '11px "Cascadia Mono", "Consolas", monospace';
+    ctx.fillText("[ VOCAL WAVEFORM ]", px + 10, py + 18);
+
+    ctx.beginPath();
+    for (let i = 0; i < 64; i++) {
+      const wx = px + 10 + (i / 63) * (pw - 20);
+      const wy = py + 62 + sync.wave[i] * 30;
+      if (i === 0) ctx.moveTo(wx, wy);
+      else ctx.lineTo(wx, wy);
+    }
+    ctx.strokeStyle = sync.speaking ? "#ff38b8" : "#29e3ff";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(41, 227, 255, 0.75)";
+    ctx.fillText(`JAW ${(head.mouthState.open * 100).toFixed(0)}%  RMS ${(sync.rms * 100).toFixed(0)}%`, px + 10, py + 100);
+
+    // Right-side Phosphorus-15 Cerebral Atom readout + leader line to brain cavity
+    const rpx = w - pad - 12 - pw;
+    const rpy = head.cy - 98;
+    ctx.fillStyle = "rgba(6, 24, 48, 0.42)";
+    ctx.strokeStyle = "rgba(41, 227, 255, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.fillRect(rpx, rpy, pw, 94);
+    ctx.strokeRect(rpx, rpy, pw, 94);
+
+    // Subtle holographic callout leader line from cortex core to panel
+    const anchorX = brainAtom.origin.sx + head.scale * 0.30;
+    const anchorY = brainAtom.origin.sy - head.scale * 0.04;
+    if (anchorX < rpx - 12) {
+      ctx.beginPath();
+      ctx.moveTo(anchorX, anchorY);
+      ctx.lineTo(anchorX + 18, rpy + 24);
+      ctx.lineTo(rpx, rpy + 24);
+      ctx.strokeStyle = "rgba(41, 227, 255, 0.38)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = "#ff38b8";
+      ctx.beginPath();
+      ctx.arc(anchorX, anchorY, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = "rgba(232, 251, 255, 0.82)";
+    ctx.fillText("[ 15-P // PHOSPHORUS ]", rpx + 10, rpy + 18);
+    ctx.fillStyle = "rgba(41, 227, 255, 0.78)";
+    ctx.fillText("SHELLS  2 · 8 · 5  (e15)", rpx + 10, rpy + 42);
+    ctx.fillStyle = "rgba(255, 118, 218, 0.82)";
+    ctx.fillText("NUCLEUS 15p + 16n (31P)", rpx + 10, rpy + 62);
+    ctx.fillStyle = "rgba(41, 227, 255, 0.75)";
+    const atpFlux = Math.min(999, Math.round(100 + brainAtom.excitation * 185));
+    ctx.fillText(`ATP FLUX ${atpFlux}%`, rpx + 10, rpy + 82);
+  }
+
+  // Sweeping scanline + horizontal scanlines
+  const sweepY = ((t * 115) % (h + 120)) - 60;
+  const sweepGrad = ctx.createLinearGradient(0, sweepY - 32, 0, sweepY + 32);
+  sweepGrad.addColorStop(0, "rgba(41, 227, 255, 0)");
+  sweepGrad.addColorStop(0.5, "rgba(41, 227, 255, 0.11)");
+  sweepGrad.addColorStop(1, "rgba(41, 227, 255, 0)");
+  ctx.fillStyle = sweepGrad;
+  ctx.fillRect(0, sweepY - 32, w, 64);
+
+  ctx.fillStyle = "rgba(4, 14, 28, 0.24)";
+  for (let y = 0; y < h; y += 4) {
+    ctx.fillRect(0, y, w, 1.4);
+  }
+
+  // Vignette
+  const vig = ctx.createRadialGradient(w * 0.5, h * 0.48, Math.min(w, h) * 0.30, w * 0.5, h * 0.5, Math.max(w, h) * 0.74);
+  vig.addColorStop(0, "rgba(0,0,0,0)");
+  vig.addColorStop(1, "rgba(0,3,10,0.68)");
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+
+// === MODULE: 38-particles-fx.js ===
+// 38-particles-fx.js — Modular 3D subsystems for Style 2 ("glowing-3d-explainer"):
+//   1. "neural-connectome": 3D geodesic constellation web + 6 cortex-to-lip/eye synaptic tracts
+//   2. "vortex-swarm":      Helical neck particle vortex + mouth-origin 3D vocal ripples + rising embers
+//   3. "brain-nebula":      Two-hemisphere 3D bioluminescent cortical star-cloud (Broca/Wernicke speech glow)
+//   4. "astrolabe-rings":   True 3D depth-split gyroscopic astrolabe rings + racing markers + parallax stars
+//   5. "all":               Combines all four subsystems in unified 3D depth order.
+
+const PARTICLE_MODES = {
+  "all":               { label: "3D: All Combined",    badge: "FULL NEURAL ASTROLABE" },
+  "neural-connectome": { label: "3D: Neural Web",      badge: "3D NEURAL CONNECTOME" },
+  "vortex-swarm":      { label: "3D: Swarm & Ripples", badge: "SONIC SWARM & VORTEX" },
+  "brain-nebula":      { label: "3D: Brain Nebula",    badge: "BIOLUMINESCENT CORTEX" },
+  "astrolabe-rings":   { label: "3D: 3D Astrolabe",    badge: "3D ASTROLABE GIMBAL" }
+};
+
+const PARTICLE_MODE_ORDER = [
+  "all",
+  "neural-connectome",
+  "vortex-swarm",
+  "brain-nebula",
+  "astrolabe-rings"
+];
+
+const PARTICLE_FX_DATA = (function buildParticleFxData() {
+  const rng = mulberry32(38040);
+
+  // 1. Precompute clean 3D nearest-neighbor constellation edges across the 820 surface particles
+  const surfaceCount = 820;
+  const edgeSet = new Set();
+  const constellationEdges = [];
+  const degree = new Uint8Array(surfaceCount);
+
+  for (let i = 0; i < surfaceCount; i++) {
+    const pi = RIG_DATA.cloud[i];
+    if (!pi || pi.region === "halo") continue;
+    let best1 = -1, best2 = -1, best3 = -1;
+    let d1 = 0.162, d2 = 0.162, d3 = 0.162;
+
+    for (let j = 0; j < surfaceCount; j++) {
+      if (i === j) continue;
+      const pj = RIG_DATA.cloud[j];
+      const d = Math.hypot(pi.x - pj.x, pi.y - pj.y, pi.z - pj.z);
+      if (d < 0.064 || d >= d3) continue;
+      if (d < d1) {
+        d3 = d2; best3 = best2;
+        d2 = d1; best2 = best1;
+        d1 = d;  best1 = j;
+      } else if (d < d2) {
+        d3 = d2; best3 = best2;
+        d2 = d;  best2 = j;
+      } else {
+        d3 = d;  best3 = j;
+      }
+    }
+
+    for (const [nb, dist] of [[best1, d1], [best2, d2], [best3, d3]]) {
+      if (nb < 0 || degree[i] >= 3 || degree[nb] >= 4) continue;
+      const a = Math.min(i, nb), b = Math.max(i, nb);
+      const key = a * 1024 + b;
+      if (!edgeSet.has(key)) {
+        edgeSet.add(key);
+        degree[i]++;
+        degree[nb]++;
+        constellationEdges.push({ a, b, dist });
+      }
+    }
+  }
+
+  // 6 anatomical 3D neural tracts (cortex -> lips, eyes, and temporal hubs)
+  const neuralTracts = [
+    {
+      kind: "speech", color: "255, 212, 71", core: "#fff8d6", speed: 1.15, phase: 0.05,
+      pts: [[-0.30, 0.52, 0.32], [-0.26, 0.20, 0.56], [-0.21, -0.09, 0.73], [-0.15, -0.325, 0.80]]
+    },
+    {
+      kind: "speech", color: "255, 212, 71", core: "#fff8d6", speed: 1.15, phase: 0.52,
+      pts: [[0.30, 0.52, 0.32], [0.26, 0.20, 0.56], [0.21, -0.09, 0.73], [0.15, -0.325, 0.80]]
+    },
+    {
+      kind: "optic", color: "77, 168, 255", core: "#e8f6ff", speed: 0.78, phase: 0.18,
+      pts: [[-0.16, 0.60, 0.06], [-0.23, 0.34, 0.46], [-0.265, 0.062, 0.745]]
+    },
+    {
+      kind: "optic", color: "77, 168, 255", core: "#e8f6ff", speed: 0.78, phase: 0.68,
+      pts: [[0.16, 0.60, 0.06], [0.23, 0.34, 0.46], [0.265, 0.062, 0.745]]
+    },
+    {
+      kind: "cortex", color: "255, 212, 71", core: "#fff4c2", speed: 0.64, phase: 0.33,
+      pts: [[-0.07, 0.76, 0.16], [-0.36, 0.62, 0.14], [-0.50, 0.34, 0.02], [-0.34, 0.14, 0.58]]
+    },
+    {
+      kind: "cortex", color: "77, 168, 255", core: "#dff2ff", speed: 0.64, phase: 0.83,
+      pts: [[0.07, 0.76, 0.16], [0.36, 0.62, 0.14], [0.50, 0.34, 0.02], [0.34, 0.14, 0.58]]
+    }
+  ];
+
+  // 2. Two-hemisphere 3D bioluminescent brain cloud (340 gyri-clustered cortical star neurons)
+  const brainNeurons = [];
+  for (let i = 0; i < 340; i++) {
+    const hemi = i % 2 === 0 ? -1 : 1;
+    const u = rng(), v = rng(), w = rng();
+    const theta = u * Math.PI * 2;
+    const phi = Math.acos(2 * v - 1);
+    const rad = 0.52 + 0.48 * Math.cbrt(w);
+    // Gyri/sulci folding modulation
+    const fold = 1 + 0.09 * Math.sin(theta * 5 + phi * 4);
+    const lx = hemi * (0.042 + Math.abs(Math.sin(phi) * Math.cos(theta)) * 0.45 * rad * fold);
+    const ly = 0.49 + Math.cos(phi) * 0.31 * rad * fold;
+    const lz = -0.03 + Math.sin(phi) * Math.sin(theta) * 0.53 * rad * fold;
+
+    let lobe = "parietal";
+    if (hemi < 0 && lx < -0.18 && ly < 0.50 && lz > 0.12) lobe = "broca";
+    else if (Math.abs(lx) > 0.28 && ly < 0.47 && lz < 0.14) lobe = "wernicke";
+    else if (lz > 0.20) lobe = "prefrontal";
+
+    brainNeurons.push({
+      x: lx, y: ly, z: lz,
+      hemi, lobe,
+      size: 0.85 + rng() * 1.55,
+      phase: rng() * Math.PI * 2
+    });
+  }
+
+  // Intra-hemispheric cortical axons + corpus callosum midline commissure
+  const brainAxons = [];
+  for (let i = 0; i < brainNeurons.length; i += 2) {
+    let best = -1, bestD = 0.165;
+    for (let j = i + 2; j < brainNeurons.length; j += 2) {
+      const a = brainNeurons[i], b = brainNeurons[j];
+      const d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+      if (d > 0.05 && d < bestD) { bestD = d; best = j; }
+    }
+    if (best >= 0) brainAxons.push([i, best]);
+  }
+  const callosumArcs = [];
+  for (let k = 0; k < 18; k++) {
+    const z = -0.26 + (k / 17) * 0.54;
+    const y = 0.51 + Math.sin(((k / 17) - 0.15) * Math.PI) * 0.09;
+    callosumArcs.push({ z, y, phase: rng() * Math.PI * 2 });
+  }
+
+  // 3. Helical collar vortex motes (84) & rising stardust embers (56)
+  const vortexMotes = [];
+  for (let i = 0; i < 84; i++) {
+    vortexMotes.push({
+      arm: i % 3,
+      seed: rng(),
+      radJitter: (rng() - 0.5) * 0.08,
+      size: 0.9 + rng() * 1.6,
+      gold: rng() < 0.58
+    });
+  }
+  const embers = [];
+  for (let i = 0; i < 56; i++) {
+    const ang = (rng() * 2 - 1) * Math.PI;
+    const baseR = 0.52 + rng() * 0.34;
+    embers.push({
+      bx: Math.sin(ang) * baseR,
+      by: -0.15 + rng() * 1.05,
+      bz: Math.cos(ang) * baseR,
+      speed: 0.16 + rng() * 0.24,
+      seed: rng(),
+      phase: rng() * Math.PI * 2,
+      size: 0.85 + rng() * 1.65,
+      gold: rng() < 0.65
+    });
+  }
+
+  // 4. Deep-space 3D parallax starfield (135 stars) & 3 gyroscopic astrolabe rings
+  const stars = [];
+  const palette = ["255, 244, 214", "214, 236, 255", "255, 212, 71", "124, 196, 255"];
+  for (let i = 0; i < 135; i++) {
+    stars.push({
+      u: rng(),
+      v: rng(),
+      depth: 0.18 + rng() * 0.82,
+      size: 0.55 + rng() * 1.45,
+      twinkle: rng() * Math.PI * 2,
+      rgb: palette[Math.floor(rng() * palette.length)]
+    });
+  }
+
+  const astrolabeRings = [
+    {
+      rx: 1.18, rz: 1.18, tiltX: 0.44, tiltZ: -0.18, precessSpeed: 0.16,
+      waveAmp: 0.095, rgb: "255, 212, 71", markerHex: "#ffd447", coreHex: "#ffffff",
+      markerSpeed: 0.72, dotted: false, ticks: 24
+    },
+    {
+      rx: 1.30, rz: 1.30, tiltX: -0.66, tiltZ: 0.46, precessSpeed: -0.12,
+      waveAmp: 0.035, rgb: "77, 168, 255", markerHex: "#4da8ff", coreHex: "#e6f5ff",
+      markerSpeed: -0.54, dotted: false, ticks: 16
+    },
+    {
+      rx: 1.42, rz: 1.42, tiltX: 0.18, tiltZ: 0.82, precessSpeed: 0.07,
+      waveAmp: 0.0, rgb: "160, 208, 255", markerHex: null, coreHex: null,
+      markerSpeed: 0, dotted: true, ticks: 8
+    }
+  ];
+
+  return {
+    constellationEdges,
+    neuralTracts,
+    brainNeurons,
+    brainAxons,
+    callosumArcs,
+    vortexMotes,
+    embers,
+    stars,
+    astrolabeRings
+  };
+})();
+
+const particleFxAnim = { lastTime: null, phase: 0 };
+
+function stepParticleFxPhase(t, sync) {
+  let dt = particleFxAnim.lastTime === null ? 1 / 60 : t - particleFxAnim.lastTime;
+  particleFxAnim.lastTime = t;
+  if (!Number.isFinite(dt) || dt < 0 || dt > 0.25) {
+    // Deterministic fallback for ?frame=N jumps
+    particleFxAnim.phase = t * (1.0 + (sync.speaking ? 0.45 : 0) + sync.rms * 0.9);
+    return particleFxAnim.phase;
+  }
+  const boost = (sync.speaking ? 0.55 : 0) + sync.rms * 1.45 + sync.high * 0.35;
+  particleFxAnim.phase += dt * (1.0 + boost);
+  return particleFxAnim.phase;
+}
+
+function evalAstrolabe3D(ring, ang, t, waveVal) {
+  const r = ring.rx + waveVal * ring.waveAmp;
+  const x0 = Math.cos(ang) * r;
+  const z0 = Math.sin(ang) * r;
+  const cx = Math.cos(ring.tiltX), sx = Math.sin(ring.tiltX);
+  const y1 = -z0 * sx;
+  const z1 = z0 * cx;
+  const cz = Math.cos(ring.tiltZ), sz = Math.sin(ring.tiltZ);
+  const x2 = x0 * cz - y1 * sz;
+  const y2 = x0 * sz + y1 * cz;
+  const yaw = t * ring.precessSpeed;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  return {
+    x: x2 * cy + z1 * sy,
+    y: y2 - 0.03,
+    z: -x2 * sy + z1 * cy - 0.04
+  };
+}
+
+function samplePolyline3D(pts, u) {
+  const segCount = pts.length - 1;
+  const scaled = Math.max(0, Math.min(0.9999, u)) * segCount;
+  const idx = Math.floor(scaled);
+  const f = scaled - idx;
+  const a = pts[idx], b = pts[idx + 1];
+  return [
+    a[0] + (b[0] - a[0]) * f,
+    a[1] + (b[1] - a[1]) * f,
+    a[2] + (b[2] - a[2]) * f
+  ];
+}
+
+
+// === MODULE: 39-particles-layers.js ===
+// 39-particles-layers.js — Pure Canvas 2D 3D-projected layer renderers for Style 2 ("glowing-3d-explainer").
+// Consumes PARTICLE_FX_DATA from 38-particles-fx.js.
+
+function drawParticlesStarfield(ctx, w, h, head, sync, t, fullStarfield) {
+  // Subtle cosmic depth washes
+  const wash1 = ctx.createRadialGradient(
+    w * 0.72, h * 0.24, 10,
+    w * 0.72, h * 0.24, Math.max(w, h) * 0.58
+  );
+  wash1.addColorStop(0, `rgba(42, 102, 204, ${fullStarfield ? 0.14 : 0.07})`);
+  wash1.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = wash1;
+  ctx.fillRect(0, 0, w, h);
+
+  const wash2 = ctx.createRadialGradient(
+    w * 0.26, h * 0.68, 10,
+    w * 0.26, h * 0.68, Math.max(w, h) * 0.52
+  );
+  wash2.addColorStop(0, `rgba(255, 196, 58, ${(fullStarfield ? 0.065 : 0.03) + sync.rms * 0.03})`);
+  wash2.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = wash2;
+  ctx.fillRect(0, 0, w, h);
+
+  if (!fullStarfield) return;
+
+  // 135 3D parallax deep-space stars
+  const origin = head.project3D(0, 0, 0);
+  const panShiftX = (origin.sx - w * 0.5) * -0.22;
+  const panShiftY = (origin.sy - h * 0.42) * -0.22;
+
+  const stars = PARTICLE_FX_DATA.stars;
+  for (let i = 0; i < stars.length; i++) {
+    const s = stars[i];
+    const driftX = t * 3.2 * s.depth;
+    const driftY = Math.sin(t * 0.18 + s.twinkle) * 5 * s.depth;
+    const sx = ((s.u * w + panShiftX * s.depth + driftX) % w + w) % w;
+    const sy = ((s.v * h + panShiftY * s.depth + driftY) % h + h) % h;
+    const tw = 0.52 + 0.48 * Math.sin(t * (1.4 + s.depth * 1.8) + s.twinkle);
+    const alpha = (0.18 + 0.62 * s.depth) * tw;
+    const r = s.size * (0.65 + 0.55 * s.depth);
+
+    ctx.fillStyle = `rgba(${s.rgb}, ${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle 4-point diffraction cross on bright foreground stars
+    if (s.size > 1.68 && s.depth > 0.55) {
+      const arm = r * 3.4;
+      ctx.strokeStyle = `rgba(${s.rgb}, ${(alpha * 0.42).toFixed(3)})`;
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(sx - arm, sy); ctx.lineTo(sx + arm, sy);
+      ctx.moveTo(sx, sy - arm); ctx.lineTo(sx, sy + arm);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawAstrolabeHalf(ctx, head, sync, t, ph, zPivot, drawFront) {
+  const proj = head.project3D;
+  const rings = PARTICLE_FX_DATA.astrolabeRings;
+  const segs = 72;
+  const scaleFactor = Math.max(0.75, Math.min(1.35, head.scale / 170));
+
+  for (let ri = 0; ri < rings.length; ri++) {
+    const ring = rings[ri];
+    const baseAlpha = ri === 0 ? 0.36 + sync.rms * 0.32 : ri === 1 ? 0.28 + sync.rms * 0.16 : 0.17;
+    const alpha = Math.min(0.92, drawFront ? baseAlpha : baseAlpha * 0.46);
+
+    ctx.save();
+    if (ring.dotted) ctx.setLineDash([2.5, 5.5]);
+    ctx.strokeStyle = `rgba(${ring.rgb}, ${alpha.toFixed(3)})`;
+    ctx.lineWidth = (ri === 0 ? 1.65 : 1.15) * (drawFront ? 1.12 : 0.85) * scaleFactor;
+
+    ctx.beginPath();
+    let pen = false;
+    for (let k = 0; k <= segs; k++) {
+      const a = (k / segs) * Math.PI * 2;
+      const wv = ring.waveAmp > 0 ? (sync.wave[k % 64] || 0) : 0;
+      const p3 = evalAstrolabe3D(ring, a, t, wv);
+      const pr = proj(p3.x, p3.y, p3.z);
+      if ((pr.wz >= zPivot) === drawFront) {
+        if (!pen) { ctx.moveTo(pr.sx, pr.sy); pen = true; }
+        else ctx.lineTo(pr.sx, pr.sy);
+      } else {
+        pen = false;
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // Degree tick marks along 3D ring
+    const tickAlpha = alpha * 0.72;
+    ctx.strokeStyle = `rgba(${ring.rgb}, ${tickAlpha.toFixed(3)})`;
+    ctx.lineWidth = 1.0 * scaleFactor;
+    ctx.beginPath();
+    for (let tk = 0; tk < ring.ticks; tk++) {
+      const ta = (tk / ring.ticks) * Math.PI * 2;
+      const inner3 = evalAstrolabe3D(ring, ta, t, -0.22);
+      const outer3 = evalAstrolabe3D(ring, ta, t, tk % 4 === 0 ? 0.42 : 0.22);
+      const pi = proj(inner3.x, inner3.y, inner3.z);
+      if ((pi.wz >= zPivot) !== drawFront) continue;
+      const po = proj(outer3.x, outer3.y, outer3.z);
+      ctx.moveTo(pi.sx, pi.sy);
+      ctx.lineTo(po.sx, po.sy);
+    }
+    ctx.stroke();
+
+    // Racing comparison marker + swept comet arc (glowing-3d-explainer signature motif)
+    if (ring.markerHex) {
+      const mAng = ph * ring.markerSpeed + ri * 1.9;
+      const dir = Math.sign(ring.markerSpeed) || 1;
+      const trailSteps = 14;
+      for (let ts = 1; ts <= trailSteps; ts++) {
+        const u0 = (ts - 1) / trailSteps;
+        const u1 = ts / trailSteps;
+        const a0 = mAng - dir * 0.55 * (1 - u0);
+        const a1 = mAng - dir * 0.55 * (1 - u1);
+        const p0 = proj(...Object.values(evalAstrolabe3D(ring, a0, t, 0)));
+        const p1 = proj(...Object.values(evalAstrolabe3D(ring, a1, t, 0)));
+        if ((p1.wz >= zPivot) !== drawFront) continue;
+        ctx.strokeStyle = `rgba(${ring.rgb}, ${((drawFront ? 0.72 : 0.36) * u1 * u1).toFixed(3)})`;
+        ctx.lineWidth = (1.2 + 2.6 * u1) * scaleFactor;
+        ctx.beginPath();
+        ctx.moveTo(p0.sx, p0.sy);
+        ctx.lineTo(p1.sx, p1.sy);
+        ctx.stroke();
+      }
+
+      const m3 = evalAstrolabe3D(ring, mAng, t, 0);
+      const mp = proj(m3.x, m3.y, m3.z);
+      if ((mp.wz >= zPivot) === drawFront) {
+        const mr = (3.4 + sync.rms * 1.6) * scaleFactor * mp.persp;
+        const halo = ctx.createRadialGradient(mp.sx, mp.sy, 0, mp.sx, mp.sy, mr * 3.4);
+        halo.addColorStop(0, ring.coreHex);
+        halo.addColorStop(0.35, ring.markerHex);
+        halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(mp.sx, mp.sy, mr * 3.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = ring.coreHex;
+        ctx.beginPath();
+        ctx.arc(mp.sx, mp.sy, mr * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+}
+
+function drawVortexStream(ctx, head, sync, ph) {
+  const proj = head.project3D;
+  const motes = PARTICLE_FX_DATA.vortexMotes;
+  const sFactor = Math.max(0.75, Math.min(1.35, head.scale / 170));
+
+  for (let i = 0; i < motes.length; i++) {
+    const m = motes[i];
+    const u = (m.seed + ph * 0.20) % 1; // 0 at base funnel, 1 merging into collar/jaw
+    const uPrev = Math.max(0, u - 0.042);
+
+    const posAt = (val) => {
+      const y = -1.26 + val * 0.62;
+      const rad = (0.68 * (1 - val) + 0.33 * val) + m.radJitter + sync.rms * 0.04;
+      const ang = (m.arm / 3) * Math.PI * 2 + val * 5.4 - ph * 1.15;
+      return proj(Math.cos(ang) * rad, y, Math.sin(ang) * rad - 0.09);
+    };
+
+    const pNow = posAt(u);
+    const pTail = posAt(uPrev);
+    const fade = Math.sin(u * Math.PI);
+    const alpha = fade * (0.34 + sync.rms * 0.36);
+    const rgb = m.gold ? "255, 212, 71" : "77, 168, 255";
+
+    ctx.strokeStyle = `rgba(${rgb}, ${(alpha * 0.75).toFixed(3)})`;
+    ctx.lineWidth = m.size * sFactor * 0.9;
+    ctx.beginPath();
+    ctx.moveTo(pTail.sx, pTail.sy);
+    ctx.lineTo(pNow.sx, pNow.sy);
+    ctx.stroke();
+
+    ctx.fillStyle = m.gold
+      ? `rgba(255, 240, 185, ${Math.min(0.95, alpha * 1.25).toFixed(3)})`
+      : `rgba(145, 208, 255, ${Math.min(0.95, alpha * 1.15).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(pNow.sx, pNow.sy, m.size * sFactor * pNow.persp * 0.85, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawBrainNebula(ctx, head, sync, t, ph) {
+  const proj = head.project3D;
+  const center = proj(0, 0.54, -0.02);
+  const auraR = head.scale * (0.50 + sync.rms * 0.12);
+  const sFactor = Math.max(0.75, Math.min(1.35, head.scale / 170));
+
+  // 1. Rich two-hemisphere bioluminescent cerebral core glow
+  const glow = ctx.createRadialGradient(center.sx, center.sy, auraR * 0.04, center.sx, center.sy, auraR);
+  glow.addColorStop(0, `rgba(255, 232, 138, ${(0.34 + sync.rms * 0.28).toFixed(3)})`);
+  glow.addColorStop(0.38, `rgba(77, 168, 255, ${(0.26 + (sync.speaking ? 0.10 : 0)).toFixed(3)})`);
+  glow.addColorStop(0.75, "rgba(38, 96, 210, 0.09)");
+  glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(center.sx, center.sy, auraR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. Sculpted 3D Left & Right Cerebral Hemisphere Gyri Fold Contours
+  for (const hemi of [-1, 1]) {
+    for (let band = 0; band < 4; band++) {
+      const lat = 0.34 + band * 0.12;
+      const rx = 0.42 - band * 0.065;
+      const rz = 0.44 - band * 0.055;
+      ctx.beginPath();
+      for (let s = 0; s <= 28; s++) {
+        const u = (s / 28) * Math.PI; // front pole -> back pole
+        const gyriWiggle = Math.sin(u * 7 + band * 1.9 + ph * 0.8) * 0.022;
+        const x = hemi * (0.045 + Math.sin(u) * rx + gyriWiggle);
+        const y = lat + Math.sin(u) * 0.13 + Math.cos(u * 5 + band) * 0.015;
+        const z = Math.cos(u) * rz - 0.02;
+        const pr = proj(x, y, z);
+        if (s === 0) ctx.moveTo(pr.sx, pr.sy);
+        else ctx.lineTo(pr.sx, pr.sy);
+      }
+      const isBrocaHemi = hemi < 0 && band <= 1;
+      const foldAlpha = isBrocaHemi
+        ? 0.24 + sync.rms * 0.36 + (sync.speaking ? 0.14 : 0)
+        : 0.18 + 0.08 * Math.sin(ph * 2.0 + band + hemi);
+      ctx.strokeStyle = isBrocaHemi
+        ? `rgba(255, 216, 92, ${foldAlpha.toFixed(3)})`
+        : `rgba(98, 188, 255, ${foldAlpha.toFixed(3)})`;
+      ctx.lineWidth = (isBrocaHemi ? 1.35 : 1.0) * sFactor;
+      ctx.stroke();
+    }
+  }
+
+  // 3. Corpus callosum cross-hemisphere commissural bridges + traveling sparks
+  const arcs = PARTICLE_FX_DATA.callosumArcs;
+  ctx.lineWidth = 1.0 * sFactor;
+  for (let k = 0; k < arcs.length; k++) {
+    const a = arcs[k];
+    const pL = proj(-0.18, a.y, a.z);
+    const pM = proj(0.0, a.y + 0.048, a.z);
+    const pR = proj(0.18, a.y, a.z);
+    const pulse = 0.5 + 0.5 * Math.sin(ph * 3.4 + a.phase);
+    ctx.strokeStyle = `rgba(255, 216, 92, ${(0.16 + pulse * 0.28 + sync.rms * 0.20).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(pL.sx, pL.sy);
+    ctx.quadraticCurveTo(pM.sx, pM.sy, pR.sx, pR.sy);
+    ctx.stroke();
+
+    if (k % 3 === 0) {
+      const u = (ph * 0.65 + k * 0.19) % 1;
+      const inv = 1 - u;
+      const sx = inv * inv * pL.sx + 2 * inv * u * pM.sx + u * u * pR.sx;
+      const sy = inv * inv * pL.sy + 2 * inv * u * pM.sy + u * u * pR.sy;
+      ctx.fillStyle = "rgba(255, 250, 220, 0.85)";
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.7 * sFactor, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 4. Project 340 cortical star-neurons + micro-axons
+  const raw = PARTICLE_FX_DATA.brainNeurons;
+  const pNodes = new Array(raw.length);
+  for (let i = 0; i < raw.length; i++) {
+    const n = raw[i];
+    const pr = proj(n.x, n.y + 0.03, n.z);
+    pNodes[i] = { ...pr, n };
+  }
+
+  const axons = PARTICLE_FX_DATA.brainAxons;
+  ctx.lineWidth = 0.8;
+  for (let i = 0; i < axons.length; i++) {
+    const pa = pNodes[axons[i][0]];
+    const pb = pNodes[axons[i][1]];
+    const speechActive = pa.n.lobe === "broca" || pa.n.lobe === "wernicke";
+    const alpha = speechActive
+      ? 0.14 + sync.rms * 0.34 + (sync.speaking ? 0.12 : 0)
+      : 0.09 + 0.06 * Math.sin(ph * 1.8 + pa.n.phase);
+    ctx.strokeStyle = speechActive
+      ? `rgba(255, 212, 71, ${alpha.toFixed(3)})`
+      : `rgba(77, 168, 255, ${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(pa.sx, pa.sy);
+    ctx.lineTo(pb.sx, pb.sy);
+    ctx.stroke();
+  }
+
+  pNodes.sort((a, b) => a.wz - b.wz);
+  for (let i = 0; i < pNodes.length; i++) {
+    const p = pNodes[i];
+    const n = p.n;
+    const wave = 0.5 + 0.5 * Math.sin(ph * 2.5 - n.z * 5.2 + n.phase);
+
+    let act = 0.30 + 0.48 * wave;
+    let isGold = wave > 0.58;
+    if (n.lobe === "broca") {
+      act = Math.min(1.45, act + (sync.speaking ? 0.48 : 0.12) + sync.rms * 1.30);
+      if (sync.speaking || wave > 0.32) isGold = true;
+    } else if (n.lobe === "wernicke") {
+      act = Math.min(1.35, act + (sync.speaking ? 0.34 : 0.08) + sync.high * 1.20);
+      if (sync.speaking && wave > 0.32) isGold = true;
+    } else if (n.lobe === "prefrontal") {
+      act += 0.22 * Math.sin(t * 2.1 + n.phase);
+    }
+
+    const r = n.size * sFactor * p.persp * (0.78 + act * 0.44);
+    const alpha = Math.max(0.18, Math.min(0.98, act * 0.84));
+    ctx.fillStyle = isGold
+      ? (act > 0.92 ? `rgba(255, 250, 224, ${alpha.toFixed(3)})` : `rgba(255, 214, 78, ${alpha.toFixed(3)})`)
+      : `rgba(108, 192, 255, ${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 5. Six luminous cortical lobe hub beacons (Broca, Wernicke, Prefrontal, Parietal)
+  const hubs = [
+    { x: -0.26, y: 0.46, z:  0.26, gold: true,  boost: 0.55 + sync.rms * 0.95 }, // Broca's hub
+    { x:  0.26, y: 0.46, z:  0.26, gold: false, boost: 0.35 + sync.rms * 0.55 }, // Right frontal
+    { x: -0.15, y: 0.66, z:  0.14, gold: false, boost: 0.40 + 0.25 * Math.sin(ph * 2.2) },
+    { x:  0.15, y: 0.66, z:  0.14, gold: true,  boost: 0.40 + 0.25 * Math.cos(ph * 2.2) },
+    { x: -0.34, y: 0.52, z: -0.06, gold: true,  boost: 0.35 + sync.high * 0.85 }, // Left Wernicke
+    { x:  0.34, y: 0.52, z: -0.06, gold: false, boost: 0.35 + sync.high * 0.70 }
+  ];
+  for (let hIdx = 0; hIdx < hubs.length; hIdx++) {
+    const hb = hubs[hIdx];
+    const hp = proj(hb.x, hb.y, hb.z);
+    const hr = (3.2 + hb.boost * 2.8) * sFactor * hp.persp;
+    const hg = ctx.createRadialGradient(hp.sx, hp.sy, 0, hp.sx, hp.sy, hr * 3.2);
+    hg.addColorStop(0, "#ffffff");
+    hg.addColorStop(0.35, hb.gold ? "#ffd447" : "#4da8ff");
+    hg.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.arc(hp.sx, hp.sy, hr * 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawNeuralConnectome(ctx, head, sync, ph, dimUpperWindow) {
+  const byId = head.pointsById;
+  const edges = PARTICLE_FX_DATA.constellationEdges;
+
+  // 1. Geodesic 3D constellation web across surface particles
+  ctx.lineWidth = 0.85;
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    const pa = byId[e.a];
+    const pb = byId[e.b];
+    if (!pa || !pb) continue;
+    const meanNz = (pa.wnz + pb.wnz) * 0.5;
+    if (meanNz < -0.15) continue;
+
+    let winAtten = 1.0;
+    if (dimUpperWindow && (pa.ly + pb.ly) * 0.5 > 0.22 && meanNz > 0.18) {
+      winAtten = 0.28;
+    }
+
+    const pulse = 0.5 + 0.5 * Math.sin(ph * 2.6 - (pa.ly + pb.ly) * 2.2 + pa.phase);
+    const keyMean = (pa.keyDot + pb.keyDot) * 0.5;
+    const alpha = (0.07 + 0.14 * Math.max(0, meanNz) + 0.09 * pulse + sync.rms * 0.10) * winAtten;
+
+    ctx.strokeStyle = keyMean > 0.36
+      ? `rgba(255, 212, 71, ${alpha.toFixed(3)})`
+      : `rgba(77, 168, 255, ${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(pa.sx, pa.sy);
+    ctx.lineTo(pb.sx, pb.sy);
+    ctx.stroke();
+  }
+
+  // 2. 6 Anatomical 3D neural tracts + traveling action-potential sparks (cortex -> lips & eyes)
+  const proj = head.project3D;
+  const tracts = PARTICLE_FX_DATA.neuralTracts;
+  const sFactor = Math.max(0.75, Math.min(1.35, head.scale / 170));
+  const jawDrop = head.mouthState.open * 0.145 * (1 - head.mouthState.press * 0.85);
+
+  for (let ti = 0; ti < tracts.length; ti++) {
+    const tr = tracts[ti];
+    // Adjust final lip anchor dynamically with jaw opening for speech tracts
+    const pts3 = tr.pts.map((p, idx) =>
+      tr.kind === "speech" && idx === tr.pts.length - 1
+        ? [p[0], p[1] - jawDrop * 0.45, p[2]]
+        : p
+    );
+
+    // Subtle tract guide filament
+    ctx.strokeStyle = `rgba(${tr.color}, ${(tr.kind === "speech" ? 0.20 + sync.rms * 0.28 : 0.16).toFixed(3)})`;
+    ctx.lineWidth = 1.15 * sFactor;
+    ctx.beginPath();
+    for (let s = 0; s <= 18; s++) {
+      const p3 = samplePolyline3D(pts3, s / 18);
+      const pr = proj(p3[0], p3[1], p3[2]);
+      if (s === 0) ctx.moveTo(pr.sx, pr.sy);
+      else ctx.lineTo(pr.sx, pr.sy);
+    }
+    ctx.stroke();
+
+    // 2 staggered traveling synaptic sparks per tract
+    const sparkSpeed = tr.speed * (tr.kind === "speech" ? (sync.speaking ? 1.35 : 0.55) : 0.85);
+    for (let sp = 0; sp < 2; sp++) {
+      const headU = (ph * sparkSpeed * 0.42 + tr.phase + sp * 0.5) % 1;
+      const tailSteps = 7;
+      for (let k = 1; k <= tailSteps; k++) {
+        const u0 = Math.max(0, headU - (1 - (k - 1) / tailSteps) * 0.16);
+        const u1 = Math.max(0, headU - (1 - k / tailSteps) * 0.16);
+        if (u1 <= u0) continue;
+        const a0 = proj(...samplePolyline3D(pts3, u0));
+        const a1 = proj(...samplePolyline3D(pts3, u1));
+        const frac = k / tailSteps;
+        ctx.strokeStyle = `rgba(${tr.color}, ${(0.68 * frac * frac).toFixed(3)})`;
+        ctx.lineWidth = (0.9 + 2.1 * frac) * sFactor;
+        ctx.beginPath();
+        ctx.moveTo(a0.sx, a0.sy);
+        ctx.lineTo(a1.sx, a1.sy);
+        ctx.stroke();
+      }
+
+      const hp = proj(...samplePolyline3D(pts3, headU));
+      const sr = (2.1 + (tr.kind === "speech" ? sync.rms * 1.8 : 0.5)) * sFactor * hp.persp;
+      ctx.fillStyle = tr.core;
+      ctx.beginPath();
+      ctx.arc(hp.sx, hp.sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function drawRisingEmbers(ctx, head, sync, t, ph) {
+  const proj = head.project3D;
+  const embers = PARTICLE_FX_DATA.embers;
+  const sFactor = Math.max(0.75, Math.min(1.35, head.scale / 170));
+
+  for (let i = 0; i < embers.length; i++) {
+    const e = embers[i];
+    const life = (e.seed + ph * e.speed * 0.42) % 1;
+    const fade = Math.sin(life * Math.PI);
+    const curlX = Math.sin(t * 1.5 + e.phase + life * 4.0) * 0.085 * life;
+    const curlZ = Math.cos(t * 1.3 + e.phase + life * 3.5) * 0.085 * life;
+    const rise = life * (0.46 + sync.rms * 0.24);
+
+    const x = e.bx * (1 + life * 0.14) + curlX;
+    const y = e.by + rise;
+    const z = e.bz * (1 + life * 0.14) + curlZ;
+
+    const pNow = proj(x, y, z);
+    const pTail = proj(x - curlX * 0.28, y - 0.045 - sync.rms * 0.03, z - curlZ * 0.28);
+    const alpha = fade * (0.38 + sync.rms * 0.42);
+    const rgb = e.gold ? "255, 216, 92" : "98, 184, 255";
+
+    ctx.strokeStyle = `rgba(${rgb}, ${(alpha * 0.65).toFixed(3)})`;
+    ctx.lineWidth = e.size * sFactor * 0.72;
+    ctx.beginPath();
+    ctx.moveTo(pTail.sx, pTail.sy);
+    ctx.lineTo(pNow.sx, pNow.sy);
+    ctx.stroke();
+
+    ctx.fillStyle = e.gold
+      ? `rgba(255, 246, 205, ${Math.min(0.95, alpha * 1.2).toFixed(3)})`
+      : `rgba(195, 232, 255, ${Math.min(0.95, alpha * 1.1).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(pNow.sx, pNow.sy, e.size * sFactor * pNow.persp * 0.85, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+
+// === MODULE: 40-style-particles.js ===
+// 40-style-particles.js — Style 2: "glowing-3d-explainer"
+// Upgraded 3D particle construct with selectable modes ("all", "neural-connectome",
+// "vortex-swarm", "brain-nebula", "astrolabe-rings"), true 3D surface-normal gold/cobalt
+// shading, spherical vocal shockwaves, and responsive wide + side-panel telemetry chips.
+
+function drawParticlePoint(ctx, pt, head, sync, t, ph, useSwarm, useBrain) {
+  const shimmer = 0.76 + 0.24 * Math.sin(t * 3.1 + pt.phase);
+
+  if (pt.region === "halo") {
+    const rHalo = pt.size * pt.persp * 0.88;
+    ctx.fillStyle = `rgba(98, 184, 255, ${(0.30 * shimmer).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(pt.sx, pt.sy, rHalo, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
+  // Optional 3D spherical vocal shockwave radiating from the mouth (0, -0.335, 0.82)
+  let sx = pt.sx;
+  let sy = pt.sy;
+  let rippleBoost = 0;
+  if (useSwarm) {
+    const dMouth = Math.hypot(pt.lx, pt.ly + 0.335, pt.lz - 0.82);
+    const vocalEnergy = sync.rms * 1.15 + head.mouthState.open * 0.42 + (sync.speaking ? 0.12 : 0.03);
+    const wave = Math.pow(Math.max(0, Math.sin(dMouth * 15.0 - ph * 6.4)), 3);
+    rippleBoost = wave * vocalEnergy * Math.exp(-dMouth * 0.72);
+    const disp = rippleBoost * head.scale * 0.024 * pt.persp;
+    sx += pt.wnx * disp;
+    sy -= pt.wny * disp;
+  }
+
+  // Cranial window attenuation so the 3D two-hemisphere brain cloud shines clearly inside
+  let winFactor = 1.0;
+  if (useBrain && pt.ly > 0.19 && pt.wnz > 0.18) {
+    const u = Math.min(1, (pt.ly - 0.19) / 0.24) * Math.min(1, (pt.wnz - 0.18) / 0.32);
+    winFactor = 1 - u * 0.82;
+  }
+
+  // True 3D surface-normal lighting: warm champagne-gold key + electric cobalt Fresnel rim
+  const key = pt.keyDot;
+  const rim = pt.rim;
+  const rDot = pt.size * pt.persp * (1.06 + sync.rms * 0.18 + rippleBoost * 0.65);
+
+  if (key > 0.42 || rippleBoost > 0.22) {
+    const hot = Math.min(1, (key - 0.32) * 1.15 + rippleBoost * 0.9);
+    const g = Math.round(208 + hot * 40);
+    const b = Math.round(76 + hot * 145);
+    const alpha = Math.min(0.98, (0.44 + key * 0.50 + rippleBoost * 0.45) * shimmer * winFactor);
+    ctx.fillStyle = `rgba(255, ${g}, ${b}, ${alpha.toFixed(3)})`;
+  } else if (rim > 0.42) {
+    // Grazing 3D silhouette -> crisp electric ice-blue rim light (kept strong around skull)
+    const alpha = Math.min(0.95, (0.32 + rim * 0.58) * shimmer);
+    ctx.fillStyle = `rgba(88, 182, 255, ${alpha.toFixed(3)})`;
+  } else {
+    // Mid/shadow sculptural planes -> deep sapphire-cobalt
+    const depthNorm = Math.max(0, Math.min(1, (pt.wz + 0.95) / 1.85));
+    const alpha = (0.18 + depthNorm * 0.36) * shimmer * winFactor;
+    ctx.fillStyle = `rgba(56, 138, 240, ${alpha.toFixed(3)})`;
+  }
+
+  ctx.beginPath();
+  ctx.arc(sx, sy, rDot, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Pinpoint white-gold specular spark on prominent front hero particles
+  if ((pt.size > 2.05 && key > 0.58 && winFactor > 0.6) || rippleBoost > 0.42) {
+    ctx.fillStyle = `rgba(255, 252, 232, ${(0.55 * shimmer).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, rDot * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawMinimal3DHaloRing(ctx, head, sync, t, zPivot, drawFront) {
+  const proj = head.project3D;
+  const segs = 64;
+  ctx.strokeStyle = drawFront
+    ? `rgba(255, 212, 71, ${(0.22 + sync.rms * 0.25).toFixed(3)})`
+    : "rgba(77, 168, 255, 0.14)";
+  ctx.lineWidth = drawFront ? 1.3 : 0.95;
+  ctx.beginPath();
+  let pen = false;
+  for (let k = 0; k <= segs; k++) {
+    const a = (k / segs) * Math.PI * 2 + t * 0.14;
+    const r = 1.20 + (sync.wave[k % 64] || 0) * 0.06;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    const pr = proj(x, -z * 0.32 - 0.04, z * 0.94 - 0.04);
+    if ((pr.wz >= zPivot) === drawFront) {
+      if (!pen) { ctx.moveTo(pr.sx, pr.sy); pen = true; }
+      else ctx.lineTo(pr.sx, pr.sy);
+    } else {
+      pen = false;
+    }
+  }
+  ctx.stroke();
+}
+
+function renderGlowingParticles(ctx, w, h, head, sync, state) {
+  const t = state.time;
+  const mode = PARTICLE_MODES[state.particleMode] ? state.particleMode : "all";
+  const useAll = mode === "all";
+  const useConnectome = useAll || mode === "neural-connectome";
+  const useSwarm = useAll || mode === "vortex-swarm";
+  const useBrain = useAll || mode === "brain-nebula";
+  const useAstrolabe = useAll || mode === "astrolabe-rings";
+
+  const ph = stepParticleFxPhase(t, sync);
+  const zPivot = head.project3D(0, 0, -0.04).wz;
+
+  // 1. Deep-space backdrop + starfield + volumetric core bloom
+  ctx.fillStyle = "#030409";
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  drawParticlesStarfield(ctx, w, h, head, sync, t, useAstrolabe);
+
+  const coreBloom = ctx.createRadialGradient(
+    head.cx, head.cy - head.scale * 0.06, 8,
+    head.cx, head.cy, head.scale * 1.48
+  );
+  coreBloom.addColorStop(0, `rgba(77, 168, 255, ${(0.15 + sync.rms * 0.11).toFixed(3)})`);
+  coreBloom.addColorStop(0.52, `rgba(255, 212, 71, ${(0.045 + sync.rms * 0.04).toFixed(3)})`);
+  coreBloom.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = coreBloom;
+  ctx.fillRect(0, 0, w, h);
+
+  // 2. Rear halves of 3D astrolabe / orbital rings (behind head)
+  if (useAstrolabe) {
+    drawAstrolabeHalf(ctx, head, sync, t, ph, zPivot, false);
+  } else {
+    drawMinimal3DHaloRing(ctx, head, sync, t, zPivot, false);
+  }
+
+  // 3. Collar helical particle accretion vortex (Swarm mode)
+  if (useSwarm) {
+    drawVortexStream(ctx, head, sync, ph);
+  }
+
+  // 4. Rear hemisphere of 3D particle cloud
+  for (let i = 0; i < head.points.length; i++) {
+    const pt = head.points[i];
+    if (pt.wz >= zPivot) break;
+    drawParticlePoint(ctx, pt, head, sync, t, ph, useSwarm, useBrain);
+  }
+
+  // 5. Interior 3D Bioluminescent Two-Hemisphere Brain Cloud (Brain Nebula mode)
+  if (useBrain) {
+    drawBrainNebula(ctx, head, sync, t, ph);
+  }
+
+  // 6. 3D Geodesic Neural Connectome + Synaptic Tracts (Neural Web mode)
+  if (useConnectome) {
+    drawNeuralConnectome(ctx, head, sync, ph, useBrain);
+  }
+
+  // 7. Front hemisphere of 3D particle cloud (normal-shaded + syllable ripples)
+  for (let i = 0; i < head.points.length; i++) {
+    const pt = head.points[i];
+    if (pt.wz < zPivot) continue;
+    drawParticlePoint(ctx, pt, head, sync, t, ph, useSwarm, useBrain);
+  }
+
+  // 8. Rising golden & ice-blue stardust embers (Swarm mode)
+  if (useSwarm) {
+    drawRisingEmbers(ctx, head, sync, t, ph);
+  }
+
+  // 9. Sculpted glowing yellow (#ffd447) & ice-blue (#4da8ff) facial features
+  ctx.shadowColor = "#ffd447";
+  ctx.shadowBlur = 15;
+  ctx.strokeStyle = "#ffd447";
+  ctx.lineWidth = 2.1;
+  strokePoly(ctx, head.browL, false);
+  strokePoly(ctx, head.browR, false);
+
+  ctx.strokeStyle = "rgba(77, 168, 255, 0.88)";
+  ctx.shadowColor = "#4da8ff";
+  ctx.lineWidth = 1.65;
+  strokePoly(ctx, head.noseBridge, false);
+  strokePoly(ctx, head.noseWings, false);
+
+  for (const eye of [head.eyeL, head.eyeR]) {
+    ctx.shadowColor = "#4da8ff";
+    ctx.strokeStyle = "#88cbff";
+    ctx.lineWidth = 1.85;
+    strokePoly(ctx, eye.lid, true);
+
+    if (eye.open > 0.18) {
+      const ir = eye.radius * 0.54 * eye.open;
+      ctx.shadowColor = "#ffd447";
+      ctx.fillStyle = "#ffd447";
+      ctx.beginPath();
+      ctx.arc(eye.iris.sx, eye.iris.sy, ir, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hot specular catchlight for lifelike focus
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(eye.iris.sx - ir * 0.28, eye.iris.sy - ir * 0.28, Math.max(1.1, ir * 0.30), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 15;
+    }
+  }
+
+  // Glowing yellow 22-viseme lip contours
+  ctx.shadowColor = "#ffd447";
+  ctx.shadowBlur = 18;
+  ctx.strokeStyle = "#ffd447";
+  ctx.lineWidth = 2.5;
+  strokePoly(ctx, head.upperOuter, false);
+  strokePoly(ctx, head.lowerOuter, false);
+
+  ctx.strokeStyle = "rgba(255, 245, 196, 0.84)";
+  ctx.lineWidth = 1.3;
+  strokePoly(ctx, head.innerMouth, true);
+  ctx.shadowBlur = 0;
+
+  // 10. Front halves of 3D astrolabe / orbital rings (passing in front of collar/chin)
+  if (useAstrolabe) {
+    drawAstrolabeHalf(ctx, head, sync, t, ph, zPivot, true);
+  } else {
+    drawMinimal3DHaloRing(ctx, head, sync, t, zPivot, true);
+  }
+  ctx.restore();
+
+  // 11. Signature glowing-3d-explainer HUD: progress bar, dual counters & responsive label chips
+  ctx.save();
+  const compact = w < 560;
+  const topY = compact ? 12 : 18;
+  const barX = compact ? 14 : Math.max(24, w * 0.05);
+  const barW = w - barX * 2;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.10)";
+  ctx.fillRect(barX, topY, barW, 3);
+
+  const prog = sync.speaking ? sync.progress : ((t * 0.08) % 1);
+  ctx.shadowColor = "#ffd447";
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = "#ffd447";
+  ctx.fillRect(barX, topY, barW * prog, 3);
+  ctx.shadowBlur = 0;
+
+  const totalWords = state.utterance?.words?.length || 0;
+  const spokenWords = sync.activeWordIdx >= 0 ? sync.activeWordIdx + 1 : totalWords;
+  const colGap = compact ? 68 : 90;
+  ctx.font = compact
+    ? '700 19px "Cascadia Mono", "Consolas", monospace'
+    : '700 28px "Cascadia Mono", "Consolas", monospace';
+  ctx.fillStyle = "#ffd447";
+  ctx.shadowColor = "rgba(255, 212, 71, 0.55)";
+  ctx.shadowBlur = 12;
+  ctx.fillText(String(spokenWords).padStart(2, "0"), barX, topY + (compact ? 26 : 38));
+
+  ctx.fillStyle = "#4da8ff";
+  ctx.shadowColor = "rgba(77, 168, 255, 0.55)";
+  ctx.fillText(`V${String(sync.visemeId).padStart(2, "0")}`, barX + colGap, topY + (compact ? 26 : 38));
+
+  ctx.shadowBlur = 0;
+  ctx.font = compact
+    ? '9px "Cascadia Mono", "Consolas", monospace'
+    : '10.5px "Cascadia Mono", "Consolas", monospace';
+  ctx.fillStyle = "rgba(249, 247, 236, 0.65)";
+  ctx.fillText("WORDS", barX, topY + (compact ? 38 : 53));
+  ctx.fillText("VISEME", barX + colGap, topY + (compact ? 38 : 53));
+
+  const modeBadge = PARTICLE_MODES[mode].badge;
+  if (!compact) {
+    const drawChip = (anchorX, anchorY, chipX, chipY, label, color) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(anchorX, anchorY);
+      ctx.lineTo(chipX, chipY);
+      ctx.stroke();
+
+      ctx.font = '600 10.5px "Cascadia Mono", "Consolas", monospace';
+      const tw = ctx.measureText(label).width + 16;
+      const rx = chipX < anchorX ? chipX - tw : chipX;
+      ctx.fillStyle = "rgba(8, 11, 20, 0.86)";
+      ctx.fillRect(rx, chipY - 11, tw, 22);
+      ctx.strokeRect(rx, chipY - 11, tw, 22);
+      ctx.fillStyle = color;
+      ctx.fillText(label, rx + 8, chipY + 4);
+    };
+
+    const crownAnchor = head.project3D(-0.28, 0.62, 0.25);
+    drawChip(
+      crownAnchor.sx - 6,
+      crownAnchor.sy,
+      Math.max(195, head.cx - head.scale * 1.12),
+      head.cy - head.scale * 0.58,
+      modeBadge,
+      "#ffd447"
+    );
+    drawChip(
+      head.eyeR.lid[3].sx + 8,
+      head.eyeR.lid[3].sy,
+      Math.min(w - 170, head.cx + head.scale * 1.16),
+      head.cy - head.scale * 0.34,
+      useBrain ? "BROCA + OPTIC CORTEX" : "OPTIC GAZE RIG",
+      "#4da8ff"
+    );
+    drawChip(
+      head.upperOuter[6].sx + 8,
+      head.upperOuter[6].sy,
+      Math.min(w - 188, head.cx + head.scale * 1.16),
+      head.cy + head.scale * 0.42,
+      sync.speaking ? "22-VISEME SYNC LIVE" : "3D CLOUD READY",
+      "#ffd447"
+    );
+  } else {
+    // Compact side-panel mode chip (top-right) so narrow side panels never look bare
+    ctx.font = '600 9.5px "Cascadia Mono", "Consolas", monospace';
+    const label = `[ ${modeBadge} ]`;
+    const tw = ctx.measureText(label).width + 12;
+    const rx = w - barX - tw;
+    const ry = topY + 10;
+    ctx.fillStyle = "rgba(8, 11, 20, 0.84)";
+    ctx.strokeStyle = "rgba(255, 212, 71, 0.55)";
+    ctx.lineWidth = 1;
+    ctx.fillRect(rx, ry, tw, 19);
+    ctx.strokeRect(rx, ry, tw, 19);
+    ctx.fillStyle = "#ffd447";
+    ctx.fillText(label, rx + 6, ry + 13);
+
+    const sub = sync.speaking ? "SYNC LIVE" : "READY";
+    ctx.fillStyle = "rgba(124, 196, 255, 0.86)";
+    ctx.textAlign = "right";
+    ctx.fillText(sub, w - barX, ry + 31);
+    ctx.textAlign = "left";
+  }
+  ctx.restore();
+}
+
+
+// === MODULE: 50-style-retro.js ===
+// 50-style-retro.js — Style 3: "retro-futurism"
+// 1960s space-age poster in gouache & airbrush: rounded chrome shapes in teal, cream (#fff3dc),
+// and atomic orange (#ff8a1f), halftone print grain, red/cyan edge fringes, scanlines, vignette.
+
+let RETRO_HALFTONE = null;
+
+function getHalftonePattern(ctx) {
+  if (RETRO_HALFTONE) return RETRO_HALFTONE;
+  const tile = document.createElement("canvas");
+  tile.width = 12;
+  tile.height = 12;
+  const tc = tile.getContext("2d");
+  tc.fillStyle = "rgba(255, 243, 220, 0.055)";
+  tc.beginPath();
+  tc.arc(3, 3, 1.35, 0, Math.PI * 2);
+  tc.arc(9, 9, 1.35, 0, Math.PI * 2);
+  tc.fill();
+  tc.fillStyle = "rgba(8, 28, 32, 0.08)";
+  tc.beginPath();
+  tc.arc(9, 3, 1.1, 0, Math.PI * 2);
+  tc.arc(3, 9, 1.1, 0, Math.PI * 2);
+  tc.fill();
+  RETRO_HALFTONE = ctx.createPattern(tile, "repeat");
+  return RETRO_HALFTONE;
+}
+
+function renderRetroFuturism(ctx, w, h, head, sync, state) {
+  const t = state.time;
+
+  // 1. 1960s airbrush teal & warm atomic horizon backdrop
+  const bg = ctx.createRadialGradient(
+    head.cx, head.cy - head.scale * 0.1, head.scale * 0.25,
+    head.cx, head.cy, Math.max(w, h) * 0.80
+  );
+  bg.addColorStop(0, "#1f6c75");
+  bg.addColorStop(0.48, "#10434b");
+  bg.addColorStop(1, "#072026");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Optimistic space-age sunburst discs & atomic orbital rings behind the head
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(head.cx, head.cy - head.scale * 0.06, head.scale * (1.14 + sync.rms * 0.05), 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255, 138, 31, 0.16)";
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#ff8a1f";
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(head.cx, head.cy - head.scale * 0.06, head.scale * 0.96, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255, 243, 220, 0.10)";
+  ctx.fill();
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = "rgba(255, 243, 220, 0.55)";
+  ctx.stroke();
+
+  // Tilted mid-century atomic orbit ellipse + 4-point space stars
+  ctx.save();
+  ctx.translate(head.cx, head.cy + head.scale * 0.08);
+  ctx.rotate(-0.26);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, head.scale * 1.55, head.scale * 0.36, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(255, 243, 220, 0.48)";
+  ctx.lineWidth = 2.0;
+  ctx.stroke();
+
+  const orbAngle = t * 0.75;
+  const ox = Math.cos(orbAngle) * head.scale * 1.55;
+  const oy = Math.sin(orbAngle) * head.scale * 0.36;
+  ctx.beginPath();
+  ctx.arc(ox, oy, 7, 0, Math.PI * 2);
+  ctx.fillStyle = "#ff8a1f";
+  ctx.fill();
+  ctx.strokeStyle = "#fff3dc";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+
+  const drawStar4 = (sx, sy, sr, col) => {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - sr);
+    ctx.quadraticCurveTo(sx, sy, sx + sr, sy);
+    ctx.quadraticCurveTo(sx, sy, sx, sy + sr);
+    ctx.quadraticCurveTo(sx, sy, sx - sr, sy);
+    ctx.quadraticCurveTo(sx, sy, sx, sy - sr);
+    ctx.fill();
+  };
+  drawStar4(head.cx - head.scale * 1.32, head.cy - head.scale * 0.72, 13, "#fff3dc");
+  drawStar4(head.cx + head.scale * 1.26, head.cy - head.scale * 0.54, 10, "#ff8a1f");
+  ctx.restore();
+
+  // 2. Red & cyan chromatic edge fringe silhouettes (±3px offset behind gouache bust)
+  ctx.save();
+  for (const [dx, col] of [[-3.2, "rgba(255, 62, 48, 0.30)"], [3.2, "rgba(45, 226, 230, 0.30)"]]) {
+    ctx.fillStyle = col;
+    for (let i = 0; i < head.tris.length; i += 2) {
+      const tri = head.tris[i];
+      if (tri.rim < 0.35) continue;
+      ctx.beginPath();
+      ctx.moveTo(tri.ax + dx, tri.ay);
+      ctx.lineTo(tri.bx + dx, tri.by);
+      ctx.lineTo(tri.cx + dx, tri.cy);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  // 3. Gouache & airbrush rounded chrome planes in teal, cream (#fff3dc), and orange (#ff8a1f)
+  ctx.save();
+  for (let i = 0; i < head.tris.length; i++) {
+    const tri = head.tris[i];
+    // Posterized chrome shading bands (gouache poster feel)
+    let r, g, b;
+    if (tri.rimDot > 0.42) {
+      // Atomic orange rim bounce
+      const k = Math.min(1, (tri.rimDot - 0.42) * 1.9);
+      r = Math.round(215 + k * 40);
+      g = Math.round(108 + k * 34);
+      b = Math.round(32 + k * 10);
+    } else if (tri.keyDot > 0.62) {
+      // Warm cream chrome specular highlight
+      r = 252; g = 240; b = 214;
+    } else if (tri.keyDot > 0.34) {
+      // Mid-tone optimistic seafoam chrome
+      r = 74; g = 178; b = 176;
+    } else if (tri.keyDot > 0.14) {
+      // Deep poster teal
+      r = 26; g = 104; b = 114;
+    } else {
+      // Rich shadow teal
+      r = 12; g = 52; b = 60;
+    }
+
+    const col = `rgb(${r},${g},${b})`;
+    ctx.fillStyle = col;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(tri.ax, tri.ay);
+    ctx.lineTo(tri.bx, tri.by);
+    ctx.lineTo(tri.cx, tri.cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Collar chrome rings in cream & orange
+  for (let i = 0; i < head.collarRings.length; i++) {
+    ctx.strokeStyle = i === 1 ? "#ff8a1f" : "#fff3dc";
+    ctx.lineWidth = i === 0 ? 3.0 : 2.0;
+    strokePoly(ctx, head.collarRings[i], false);
+  }
+
+  // 4. Stylised 1960s poster brows, eyes, nose & 22-viseme gouache mouth
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // Brows in deep teal + cream highlight
+  ctx.strokeStyle = "#072026";
+  ctx.lineWidth = 4.5;
+  strokePoly(ctx, head.browL, false);
+  strokePoly(ctx, head.browR, false);
+  ctx.strokeStyle = "#fff3dc";
+  ctx.lineWidth = 2.0;
+  strokePoly(ctx, head.browL, false);
+  strokePoly(ctx, head.browR, false);
+
+  // Nose ridge plane
+  ctx.strokeStyle = "#fff3dc";
+  ctx.lineWidth = 2.4;
+  strokePoly(ctx, head.noseBridge, false);
+  ctx.strokeStyle = "#082930";
+  ctx.lineWidth = 2.2;
+  strokePoly(ctx, head.noseWings, false);
+
+  // Space-age cream & atomic-orange eyes
+  for (const eye of [head.eyeL, head.eyeR]) {
+    ctx.fillStyle = "#fff3dc";
+    fillPoly(ctx, eye.lid);
+    ctx.strokeStyle = "#072026";
+    ctx.lineWidth = 2.8;
+    strokePoly(ctx, eye.lid, true);
+
+    if (eye.open > 0.16) {
+      const r = eye.radius * Math.min(1, eye.open * 1.1);
+      ctx.beginPath();
+      ctx.arc(eye.iris.sx, eye.iris.sy, r, 0, Math.PI * 2);
+      ctx.fillStyle = "#ff8a1f";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(eye.iris.sx, eye.iris.sy, r * 0.45, 0, Math.PI * 2);
+      ctx.fillStyle = "#072026";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(eye.iris.sx - r * 0.28, eye.iris.sy - r * 0.28, r * 0.20, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff3dc";
+      ctx.fill();
+    }
+  }
+
+  // Gouache atomic-orange & cream 22-viseme lips
+  ctx.fillStyle = "#072026";
+  fillPoly(ctx, head.innerMouth);
+
+  if (head.mouthState.open > 0.12 && head.mouthState.teeth > 0.2) {
+    // Stylized cream upper vocal bar (clean graphic poster look, never uncanny)
+    ctx.strokeStyle = "#fff3dc";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(head.innerMouth[1].sx, head.innerMouth[1].sy + 2);
+    ctx.lineTo(head.innerMouth[2].sx, head.innerMouth[2].sy + 2);
+    ctx.lineTo(head.innerMouth[3].sx, head.innerMouth[3].sy + 2);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = "#ff8a1f";
+  ctx.lineWidth = 5.2;
+  strokePoly(ctx, head.upperOuter, false);
+  strokePoly(ctx, head.lowerOuter, false);
+
+  ctx.strokeStyle = "#fff3dc";
+  ctx.lineWidth = 1.8;
+  strokePoly(ctx, head.upperOuter, false);
+  ctx.restore();
+
+  // 5. Poster lettering (#fff3dc with deep teal stroke), halftone grain, scanlines & vignette
+  ctx.save();
+  const title = sync.speaking ? "ASTRO-VOX // TRANSMITTING" : "ASTRO-VOX // READY";
+  const titlePx = Math.min(18, Math.max(11, Math.floor(w * 0.05)));
+  ctx.font = `800 ${titlePx}px "Bahnschrift", "Segoe UI", sans-serif`;
+  ctx.textAlign = "center";
+  ctx.lineWidth = titlePx < 14 ? 3.5 : 5;
+  ctx.strokeStyle = "#072026";
+  ctx.strokeText(title, w * 0.5, titlePx < 14 ? 26 : 36);
+  ctx.fillStyle = "#fff3dc";
+  ctx.fillText(title, w * 0.5, titlePx < 14 ? 26 : 36);
+
+  // Halftone print grain
+  const pat = getHalftonePattern(ctx);
+  if (pat) {
+    ctx.fillStyle = pat;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  // Subtle vintage scanlines
+  ctx.fillStyle = "rgba(7, 26, 31, 0.16)";
+  for (let y = 0; y < h; y += 4) {
+    ctx.fillRect(0, y, w, 1.2);
+  }
+
+  // Poster vignette
+  const vig = ctx.createRadialGradient(w * 0.5, h * 0.48, Math.min(w, h) * 0.34, w * 0.5, h * 0.5, Math.max(w, h) * 0.76);
+  vig.addColorStop(0, "rgba(0,0,0,0)");
+  vig.addColorStop(1, "rgba(4,16,20,0.62)");
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+
+// === MODULE: 60-app.js ===
+// 60-app.js — SSE client, live style switcher with signature transitions
+// (0.25s 8-step glitch & 0.45s circular iris wipe), expressive head kinematics,
+// word-highlighted captions, settings sync, and deterministic ?frame=N mode.
+
+const STYLE_RENDERERS = {
+  "holographic-scifi": renderHolographicScifi,
+  "glowing-3d-explainer": renderGlowingParticles,
+  "retro-futurism": renderRetroFuturism
+};
+
+const stage = document.getElementById("stage");
+const mainCtx = stage.getContext("2d");
+const offCanvas = document.createElement("canvas");
+const offCtx = offCanvas.getContext("2d");
+
+const unlockBtn = document.getElementById("audio-unlock");
+const hudDock = document.getElementById("hud-dock");
+const controlsToggle = document.getElementById("controls-toggle");
+const captionBox = document.getElementById("caption-box");
+const styleSelect = document.getElementById("style-select");
+const particleModeSelect = document.getElementById("particle-mode-select");
+const voiceSelect = document.getElementById("voice-select");
+const fxSelect = document.getElementById("fx-select");
+const autoToggle = document.getElementById("auto-toggle");
+const replayBtn = document.getElementById("replay-btn");
+const stopBtn = document.getElementById("stop-btn");
+const speakForm = document.getElementById("speak-form");
+const speakInput = document.getElementById("speak-input");
+
+const audioSync = new AudioSyncController();
+const urlParams = new URLSearchParams(window.location.search);
+const isHttpServer = window.location.protocol.startsWith("http");
+
+const appState = {
+  style: urlParams.get("style") || "holographic-scifi",
+  particleMode: urlParams.get("particleMode") || "all",
+  prevStyle: null,
+  transStart: -10,
+  transDuration: 0.25,
+  transType: "glitch", // "glitch" | "iris"
+  voice: "auto",
+  fxPreset: urlParams.get("fx") || "retro-comms",
+  sciFiFx: true,
+  autoSpeak: false,
+  controlsHidden: false,
+  serverConnected: false,
+  utterance: null,
+  lastPlayedId: null,
+  time: 0,
+  nextBlinkAt: 2.1,
+  blinkStart: -10,
+  gazeTargetX: 0,
+  gazeTargetY: 0,
+  gazeX: 0,
+  gazeY: 0,
+  nextSaccadeAt: 1.4
+};
+
+if (!STYLE_RENDERERS[appState.style]) appState.style = "holographic-scifi";
+if (!PARTICLE_MODES[appState.particleMode]) appState.particleMode = "all";
+if (!VOCAL_FX_PRESETS[appState.fxPreset]) appState.fxPreset = "retro-comms";
+appState.sciFiFx = appState.fxPreset !== "clean";
+audioSync.setFxPreset(appState.fxPreset);
+document.documentElement.dataset.style = appState.style;
+
+let viewW = window.innerWidth;
+let viewH = window.innerHeight;
+
+function resizeStage() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  viewW = window.innerWidth;
+  viewH = window.innerHeight;
+  stage.width = Math.round(viewW * dpr);
+  stage.height = Math.round(viewH * dpr);
+  offCanvas.width = stage.width;
+  offCanvas.height = stage.height;
+  mainCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener("resize", resizeStage);
+resizeStage();
+
+function updateControlsUI() {
+  document.documentElement.dataset.style = appState.style;
+  if (styleSelect) {
+    styleSelect.value = appState.style;
+  }
+  if (particleModeSelect) {
+    particleModeSelect.value = appState.particleMode;
+    particleModeSelect.classList.toggle("active-sub", appState.style === "glowing-3d-explainer");
+  }
+  if (fxSelect && appState.fxPreset) {
+    fxSelect.value = appState.fxPreset;
+  }
+  autoToggle.classList.toggle("on", appState.autoSpeak);
+  autoToggle.textContent = `Auto: ${appState.autoSpeak ? "ON" : "OFF"}`;
+  if (appState.voice && Array.from(voiceSelect.options).some((o) => o.value === appState.voice)) {
+    voiceSelect.value = appState.voice;
+  }
+  unlockBtn.style.display = audioSync.isSuspended() ? "flex" : "none";
+}
+
+function setParticleMode(nextMode, switchToParticles, pushToServer) {
+  if (!PARTICLE_MODES[nextMode]) return;
+  appState.particleMode = nextMode;
+  const switchedStyle = switchToParticles && appState.style !== "glowing-3d-explainer";
+  if (switchedStyle) {
+    setStyleWithTransition("glowing-3d-explainer", false);
+  } else {
+    updateControlsUI();
+  }
+  if (pushToServer && appState.serverConnected) {
+    const patch = { particleMode: nextMode };
+    if (switchedStyle) patch.style = "glowing-3d-explainer";
+    fetch("/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch)
+    }).catch(() => {});
+  }
+}
+
+function setStyleWithTransition(nextStyle, pushToServer) {
+  if (!STYLE_RENDERERS[nextStyle] || nextStyle === appState.style) return;
+  appState.prevStyle = appState.style;
+  appState.style = nextStyle;
+  appState.transStart = appState.time;
+  if (nextStyle === "retro-futurism") {
+    appState.transType = "iris";
+    appState.transDuration = 0.45;
+  } else {
+    appState.transType = "glitch";
+    appState.transDuration = 0.25;
+  }
+  // Trigger a natural blink on style switch
+  appState.blinkStart = appState.time;
+  updateControlsUI();
+  if (pushToServer && appState.serverConnected) {
+    fetch("/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ style: nextStyle })
+    }).catch(() => {});
+  }
+}
+
+let renderedUtteranceId = null;
+let wordSpans = [];
+
+function renderCaptionWords(utterance, activeIdx) {
+  if (!utterance || !utterance.text) {
+    if (renderedUtteranceId !== "__empty__") {
+      renderedUtteranceId = "__empty__";
+      captionBox.textContent = "Awaiting neural summary stream from the AI agent…";
+      wordSpans = [];
+    }
+    return;
+  }
+
+  if (renderedUtteranceId !== utterance.id) {
+    renderedUtteranceId = utterance.id;
+    captionBox.innerHTML = "";
+    wordSpans = [];
+    const words = utterance.words || [];
+    if (words.length === 0) {
+      captionBox.textContent = utterance.text;
+      return;
+    }
+    let cursor = 0;
+    const text = utterance.text;
+    for (let k = 0; k < words.length; k++) {
+      const w = words[k];
+      if (w.i > cursor) {
+        captionBox.appendChild(document.createTextNode(text.slice(cursor, w.i)));
+      }
+      const span = document.createElement("span");
+      span.className = "word";
+      span.textContent = text.slice(w.i, w.i + w.l) || w.t;
+      captionBox.appendChild(span);
+      wordSpans.push(span);
+      cursor = w.i + w.l;
+    }
+    if (cursor < text.length) {
+      captionBox.appendChild(document.createTextNode(text.slice(cursor)));
+    }
+  }
+
+  for (let k = 0; k < wordSpans.length; k++) {
+    const sp = wordSpans[k];
+    if (activeIdx < 0) {
+      sp.className = "word spoken";
+    } else if (k < activeIdx) {
+      sp.className = "word spoken";
+    } else if (k === activeIdx) {
+      sp.className = "word active";
+    } else {
+      sp.className = "word";
+    }
+  }
+}
+
+function computeHeadPose(t, sync) {
+  // Natural periodic blinks
+  if (t >= appState.nextBlinkAt) {
+    appState.blinkStart = t;
+    appState.nextBlinkAt = t + 2.7 + ((Math.sin(t * 12.7) + 1) * 0.95);
+  }
+  const bElapsed = t - appState.blinkStart;
+  let blink = 0;
+  if (bElapsed >= 0 && bElapsed < 0.19) {
+    blink = bElapsed < 0.07 ? bElapsed / 0.07 : 1 - (bElapsed - 0.07) / 0.12;
+  }
+
+  // Subtle eye micro-saccades
+  if (t >= appState.nextSaccadeAt) {
+    appState.gazeTargetX = Math.sin(t * 7.3) * 0.65;
+    appState.gazeTargetY = Math.cos(t * 5.1) * 0.42;
+    appState.nextSaccadeAt = t + 1.2 + ((Math.cos(t * 9.1) + 1) * 0.8);
+  }
+  appState.gazeX += (appState.gazeTargetX - appState.gazeX) * 0.14;
+  appState.gazeY += (appState.gazeTargetY - appState.gazeY) * 0.14;
+
+  // 3D Head yaw/pitch/roll + speech nod rhythm + slow camera pan/zoom
+  const speakAmp = sync.speaking ? 1.0 : 0.45;
+  const yaw = Math.sin(t * 0.62) * 0.125 * speakAmp + Math.sin(t * 1.45) * 0.035 * sync.rms;
+  const pitch = Math.sin(t * 0.85 + 0.8) * 0.055 - sync.mouth.open * 0.065;
+  const roll = Math.sin(t * 0.48 + 1.7) * 0.038 * speakAmp;
+  const bobY = Math.sin(t * 1.35) * 0.018;
+  const zoom = 1.0 + Math.sin(t * 0.28) * 0.025;
+  const browLift = sync.rms * 0.78 + sync.mouth.open * 0.35 + 0.08 * Math.sin(t * 1.1);
+
+  return {
+    time: t,
+    yaw, pitch, roll, bobY, zoom,
+    blink: Math.max(0, Math.min(1, blink)),
+    gazeX: appState.gazeX,
+    gazeY: appState.gazeY,
+    browLift,
+    mouth: sync.mouth
+  };
+}
+
+function drawStyleWithTransitions(head, sync) {
+  const curRenderer = STYLE_RENDERERS[appState.style] || renderHolographicScifi;
+  const transElapsed = appState.time - appState.transStart;
+
+  if (!appState.prevStyle || transElapsed >= appState.transDuration || transElapsed < 0) {
+    curRenderer(mainCtx, viewW, viewH, head, sync, appState);
+    return;
+  }
+
+  const prevRenderer = STYLE_RENDERERS[appState.prevStyle] || renderHolographicScifi;
+  const u = Math.max(0, Math.min(1, transElapsed / appState.transDuration));
+
+  if (appState.transType === "iris") {
+    // 0.45s circular iris wipe opening from centre (retro-futurism/sheet.md)
+    prevRenderer(mainCtx, viewW, viewH, head, sync, appState);
+    offCtx.clearRect(0, 0, viewW, viewH);
+    curRenderer(offCtx, viewW, viewH, head, sync, appState);
+
+    const maxR = Math.hypot(viewW, viewH) * 0.58;
+    const ease = 1 - Math.pow(1 - u, 3);
+    mainCtx.save();
+    mainCtx.beginPath();
+    mainCtx.arc(head.cx, head.cy, Math.max(2, maxR * ease), 0, Math.PI * 2);
+    mainCtx.clip();
+    mainCtx.drawImage(offCanvas, 0, 0, viewW, viewH);
+    mainCtx.strokeStyle = "#ff8a1f";
+    mainCtx.lineWidth = 4;
+    mainCtx.stroke();
+    mainCtx.restore();
+  } else {
+    // 0.25s 8-step flicker glitch with sideways offsets & hue shift (holographic-scifi/sheet.md)
+    const step = Math.floor(u * 8);
+    const showNew = step % 2 === 1 || u > 0.72;
+    offCtx.clearRect(0, 0, viewW, viewH);
+    (showNew ? curRenderer : prevRenderer)(offCtx, viewW, viewH, head, sync, appState);
+
+    mainCtx.save();
+    mainCtx.filter = `hue-rotate(${((step * 47) % 140) - 70}deg)`;
+    const bands = 10;
+    const bh = viewH / bands;
+    for (let b = 0; b < bands; b++) {
+      const shift = Math.sin(step * 3.7 + b * 2.1) * (1 - u) * 42;
+      mainCtx.drawImage(
+        offCanvas,
+        0, (b * bh) * (stage.height / viewH), stage.width, bh * (stage.height / viewH),
+        shift, b * bh, viewW, bh + 1
+      );
+    }
+    mainCtx.restore();
+  }
+}
+
+// Wire UI interactions
+if (styleSelect) {
+  styleSelect.addEventListener("change", () => {
+    audioSync.unlockAudio().then(updateControlsUI);
+    setStyleWithTransition(styleSelect.value, true);
+  });
+}
+
+if (particleModeSelect) {
+  particleModeSelect.addEventListener("change", () => {
+    audioSync.unlockAudio().then(updateControlsUI);
+    setParticleMode(particleModeSelect.value, true, true);
+  });
+}
+
+const CONTROLS_STORAGE_KEY = "scifi-ai-face.controlsHidden";
+
+function setControlsHidden(hidden, persist) {
+  appState.controlsHidden = Boolean(hidden);
+  if (hudDock) hudDock.classList.toggle("controls-hidden", appState.controlsHidden);
+  if (controlsToggle) {
+    controlsToggle.setAttribute("aria-expanded", String(!appState.controlsHidden));
+    controlsToggle.textContent = appState.controlsHidden ? "\u25b4 Show Options" : "\u25be Hide Options";
+  }
+  if (persist) {
+    try { localStorage.setItem(CONTROLS_STORAGE_KEY, appState.controlsHidden ? "1" : "0"); } catch (_) {}
+  }
+}
+
+(function initControlsVisibility() {
+  const qp = urlParams.get("controls");
+  let initialHidden = false;
+  if (qp === "0" || qp === "hidden" || qp === "false") initialHidden = true;
+  else if (qp === "1" || qp === "shown" || qp === "true") initialHidden = false;
+  else {
+    try { initialHidden = localStorage.getItem(CONTROLS_STORAGE_KEY) === "1"; } catch (_) {}
+  }
+  setControlsHidden(initialHidden, false);
+})();
+
+if (controlsToggle) {
+  controlsToggle.addEventListener("click", () => setControlsHidden(!appState.controlsHidden, true));
+}
+
+window.addEventListener("keydown", (ev) => {
+  if (document.activeElement === speakInput) return;
+  if (ev.key === "1") setStyleWithTransition("holographic-scifi", true);
+  else if (ev.key === "2") setStyleWithTransition("glowing-3d-explainer", true);
+  else if (ev.key === "3") setStyleWithTransition("retro-futurism", true);
+  else if (ev.key === "o" || ev.key === "O" || ev.key === "h" || ev.key === "H") {
+    setControlsHidden(!appState.controlsHidden, true);
+  }
+  else if (ev.key === "p" || ev.key === "P") {
+    const idx = PARTICLE_MODE_ORDER.indexOf(appState.particleMode);
+    const next = PARTICLE_MODE_ORDER[(idx + 1) % PARTICLE_MODE_ORDER.length];
+    setParticleMode(next, true, true);
+  }
+});
+
+fxSelect.addEventListener("change", () => {
+  appState.fxPreset = fxSelect.value;
+  appState.sciFiFx = appState.fxPreset !== "clean";
+  audioSync.setFxPreset(appState.fxPreset);
+  updateControlsUI();
+  if (appState.serverConnected) {
+    fetch("/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fxPreset: appState.fxPreset, sciFiFx: appState.sciFiFx })
+    }).catch(() => {});
+  }
+});
+
+autoToggle.addEventListener("click", () => {
+  appState.autoSpeak = !appState.autoSpeak;
+  updateControlsUI();
+  if (appState.serverConnected) {
+    fetch("/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ autoSpeak: appState.autoSpeak })
+    }).catch(() => {});
+  }
+});
+
+voiceSelect.addEventListener("change", () => {
+  appState.voice = voiceSelect.value;
+  if (appState.serverConnected) {
+    fetch("/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ voice: appState.voice })
+    }).catch(() => {});
+  }
+});
+
+replayBtn.addEventListener("click", () => {
+  audioSync.unlockAudio().then(() => {
+    audioSync.replay();
+    updateControlsUI();
+  });
+});
+
+stopBtn.addEventListener("click", () => {
+  audioSync.stop();
+  updateControlsUI();
+});
+
+unlockBtn.addEventListener("click", () => {
+  audioSync.unlockAudio().then(() => {
+    updateControlsUI();
+    audioSync.replay();
+  });
+});
+
+speakForm.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const txt = speakInput.value.trim();
+  if (!txt) return;
+  await audioSync.unlockAudio();
+  if (appState.serverConnected) {
+    speakInput.value = "";
+    fetch("/speak", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: txt, voice: appState.voice })
+    }).catch(() => {});
+  } else {
+    speakInput.value = "";
+    audioSync.speakStandalone(txt, appState.voice);
+    appState.utterance = audioSync.currentUtterance;
+  }
+});
+
+function populateVoiceDropdown(voices, defaultVoice) {
+  voiceSelect.innerHTML = "";
+  for (const v of voices) {
+    const opt = document.createElement("option");
+    opt.value = v.name;
+    const isDesktop = /\bDesktop$/i.test(v.name);
+    const shortName = v.name.replace(/^Microsoft\s+|\s+Desktop$/gi, "");
+    const cl = String(v.culture || "").toLowerCase();
+    const region = cl === "en-gb" ? "UK" : cl === "en-us" ? "US" : (v.culture || "");
+    opt.textContent = isDesktop
+      ? `${shortName} (SAPI)`
+      : region
+        ? `${shortName} (${region})`
+        : shortName;
+    voiceSelect.appendChild(opt);
+  }
+  const has = (n) => voices.some((v) => v.name === n);
+  if (has(appState.voice)) voiceSelect.value = appState.voice;
+  else {
+    const fallback = defaultVoice && has(defaultVoice) ? defaultVoice : voices[0] && voices[0].name;
+    if (fallback) voiceSelect.value = fallback;
+  }
+}
+
+function applyIncomingSettings(s, instantStyle) {
+  if (!s) return;
+  if (typeof s.particleMode === "string" && PARTICLE_MODES[s.particleMode] && !urlParams.has("particleMode")) {
+    appState.particleMode = s.particleMode;
+  }
+  if (s.style && s.style !== appState.style && !urlParams.has("style")) {
+    if (instantStyle && STYLE_RENDERERS[s.style]) {
+      appState.style = s.style;
+      appState.prevStyle = null;
+    } else {
+      setStyleWithTransition(s.style, false);
+    }
+  }
+  if (typeof s.voice === "string") appState.voice = s.voice;
+  if (typeof s.fxPreset === "string" && VOCAL_FX_PRESETS[s.fxPreset]) {
+    appState.fxPreset = s.fxPreset;
+    appState.sciFiFx = s.fxPreset !== "clean";
+    audioSync.setFxPreset(s.fxPreset);
+  } else if (typeof s.sciFiFx === "boolean") {
+    appState.sciFiFx = s.sciFiFx;
+    appState.fxPreset = s.sciFiFx ? "retro-comms" : "clean";
+    audioSync.setFxPreset(appState.fxPreset);
+  }
+  if (typeof s.autoSpeak === "boolean") appState.autoSpeak = s.autoSpeak;
+  updateControlsUI();
+}
+
+function handleIncomingUtterance(utterance, autoPlay) {
+  if (!utterance) return;
+  appState.utterance = utterance;
+  renderCaptionWords(utterance, -1);
+  if (autoPlay && utterance.id !== appState.lastPlayedId && !urlParams.has("frame")) {
+    appState.lastPlayedId = utterance.id;
+    audioSync.playServerUtterance(utterance).then(updateControlsUI).catch(() => updateControlsUI());
+  }
+}
+
+// Connect to local Node SSE server or initialize standalone browser fallback
+if (isHttpServer) {
+  fetch("/voices")
+    .then((r) => r.json())
+    .then((d) => { if (d?.voices?.length) populateVoiceDropdown(d.voices, d.defaultVoice); })
+    .catch(() => {});
+
+  const es = new EventSource("/events");
+  es.addEventListener("init", (ev) => {
+    appState.serverConnected = true;
+    const data = JSON.parse(ev.data);
+    applyIncomingSettings(data.settings, true);
+    // Play latest utterance on fresh open if created within the last 20 seconds
+    const fresh = data.utterance && (Date.now() - Date.parse(data.utterance.createdAt || 0) < 20000);
+    handleIncomingUtterance(data.utterance, fresh);
+  });
+  es.addEventListener("settings", (ev) => {
+    applyIncomingSettings(JSON.parse(ev.data));
+  });
+  es.addEventListener("utterance", (ev) => {
+    const data = JSON.parse(ev.data);
+    applyIncomingSettings(data.settings);
+    handleIncomingUtterance(data.utterance, true);
+  });
+  es.addEventListener("stop", () => audioSync.stop());
+} else if (typeof window.speechSynthesis !== "undefined") {
+  const loadBrowserVoices = () => {
+    const vs = window.speechSynthesis.getVoices().map((v) => ({ name: v.name }));
+    if (vs.length) populateVoiceDropdown(vs);
+  };
+  loadBrowserVoices();
+  window.speechSynthesis.onvoiceschanged = loadBrowserVoices;
+  if (urlParams.get("text")) {
+    audioSync.speakStandalone(urlParams.get("text"));
+    appState.utterance = audioSync.currentUtterance;
+  }
+}
+
+// Deterministic ?frame=N inspection mode (30 fps) or live 60 fps loop
+if (urlParams.has("frame")) {
+  if (urlParams.get("hud") === "0") document.body.classList.add("inspect-mode");
+  const frameNum = Math.max(0, parseInt(urlParams.get("frame"), 10) || 0);
+  const demoText = urlParams.get("text") || "Neural summary online. All three futuristic graphic styles and twenty-two viseme mouth shapes are synchronized.";
+  const approx = textToApproxVisemes(demoText, 4200);
+  const demoUtt = { id: "inspect", text: demoText, durationMs: approx.durationMs, visemes: approx.visemes, words: approx.words };
+  audioSync.currentUtterance = demoUtt;
+  appState.utterance = demoUtt;
+  appState.time = frameNum / 30;
+  const sync = audioSync.sample(1 / 30, (frameNum / 30) * 1000);
+  const pose = computeHeadPose(appState.time, sync);
+  const head = computeHeadFrame(pose, viewW, viewH);
+  renderCaptionWords(demoUtt, sync.activeWordIdx);
+  drawStyleWithTransitions(head, sync);
+} else {
+  let prevNow = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - prevNow) / 1000));
+    prevNow = now;
+    appState.time += dt;
+
+    const sync = audioSync.sample(dt);
+    const pose = computeHeadPose(appState.time, sync);
+    const head = computeHeadFrame(pose, viewW, viewH);
+    renderCaptionWords(appState.utterance, sync.speaking ? sync.activeWordIdx : -1);
+    drawStyleWithTransitions(head, sync);
+    if (audioSync.isSuspended() !== (unlockBtn.style.display === "flex")) {
+      updateControlsUI();
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+})();
+  </script>
+</body>
+</html>

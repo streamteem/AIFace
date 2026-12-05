@@ -1,0 +1,10 @@
+# Runtime state (created when you start the local server)
+state/
+**/state/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

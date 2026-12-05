@@ -1,0 +1,25 @@
+{
+  "name": "scifi-ai-face",
+  "version": "1.0.0",
+  "private": false,
+  "type": "module",
+  "description": "Standalone zero-dependency sci-fi virtual AI face that speaks AI agent chat summaries with synchronized lip animation.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "speak": "node runtime/speak.js",
+    "open": "node runtime/speak.js --open-only",
+    "stop": "node runtime/speak.js --stop-server"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "ai-face",
+    "avatar",
+    "tts",
+    "viseme",
+    "canvas",
+    "agent-skill"
+  ],
+  "license": "UNLICENSED"
+}
