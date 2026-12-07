@@ -250,6 +250,65 @@ function Get-PhonemeVisemesForWord {
   return $out
 }
 
+function ConvertTo-AlignedWords {
+  param(
+    [string]$Text,
+    [object[]]$Cues,
+    [int]$DurationMs
+  )
+  $tokens = [regex]::Matches($Text, '\S+')
+  $n = $tokens.Count
+  $result = [System.Collections.Generic.List[object]]::new()
+  if ($n -eq 0) { return $result.ToArray() }
+
+  $startMs = New-Object 'int[]' $n
+  for ($k = 0; $k -lt $n; $k++) { $startMs[$k] = -1 }
+
+  $cueCount = if ($Cues) { $Cues.Count } else { 0 }
+  $ci = 0
+  $lookAhead = 4
+  for ($k = 0; $k -lt $n -and $ci -lt $cueCount; $k++) {
+    $tn = [regex]::Replace($tokens[$k].Value.ToLowerInvariant(), '[^\p{L}\p{N}]', '')
+    if (-not $tn) { continue }
+    $last = [Math]::Min($cueCount - 1, $ci + $lookAhead)
+    for ($c = $ci; $c -le $last; $c++) {
+      $cn = [regex]::Replace(([string]$Cues[$c].t).ToLowerInvariant(), '[^\p{L}\p{N}]', '')
+      if ($cn -and $cn -eq $tn) {
+        $startMs[$k] = [int]$Cues[$c].ms
+        $ci = $c + 1
+        break
+      }
+    }
+  }
+
+  for ($k = 0; $k -lt $n; $k++) {
+    if ($startMs[$k] -ge 0) { continue }
+    $p = $k - 1
+    while ($p -ge 0 -and $startMs[$p] -lt 0) { $p-- }
+    $q = $k + 1
+    while ($q -lt $n -and $startMs[$q] -lt 0) { $q++ }
+    $pMs = if ($p -ge 0) { $startMs[$p] } else { 0 }
+    $qMs = if ($q -lt $n) { $startMs[$q] } else { [Math]::Max($pMs, $DurationMs) }
+    $pIdx = if ($p -ge 0) { $p } else { -1 }
+    $qIdx = if ($q -lt $n) { $q } else { $n }
+    $span = [Math]::Max(1, $qIdx - $pIdx)
+    $startMs[$k] = [int][Math]::Round($pMs + (($qMs - $pMs) * ($k - $pIdx) / $span))
+  }
+
+  $prev = 0
+  for ($k = 0; $k -lt $n; $k++) {
+    $m = [Math]::Max($prev, $startMs[$k])
+    $prev = $m
+    $result.Add(@{
+      ms = [int]$m
+      i  = [int]$tokens[$k].Index
+      l  = [int]$tokens[$k].Length
+      t  = [string]$tokens[$k].Value
+    })
+  }
+  return $result.ToArray()
+}
+
 $sapiSynth = New-Object System.Speech.Synthesis.SpeechSynthesizer
 
 try {
@@ -372,20 +431,22 @@ try {
 
         # Read real acoustic word cues from TimedMetadataTracks
         $rawCues = [System.Collections.Generic.List[object]]::new()
-        foreach ($track in $stream.TimedMetadataTracks) {
-          if ($track.TimedMetadataKind -eq [Windows.Media.Core.TimedMetadataKind]::Speech) {
-            foreach ($cue in $track.Cues) {
-              $sc = $cue -as [Windows.Media.Core.SpeechCue]
-              if ($sc -and $sc.Text -and $sc.Text.Trim()) {
-                # Sentence cues contain spaces; word cues are single words
-                if ($sc.Text.Trim() -notmatch '\s') {
-                  $rawCues.Add(@{
-                    ms  = [int]$sc.StartTime.TotalMilliseconds
-                    dur = [Math]::Max(55, [int]$sc.Duration.TotalMilliseconds)
-                    t   = [string]$sc.Text.Trim()
-                  })
-                }
-              }
+        $speechTracks = @($stream.TimedMetadataTracks | Where-Object {
+          $_.TimedMetadataKind -eq [Windows.Media.Core.TimedMetadataKind]::Speech
+        })
+        $wordTracks = @($speechTracks | Where-Object { [string]$_.Id -eq "SpeechWord" })
+        $haveWordTrack = ($wordTracks.Count -gt 0)
+        if (-not $haveWordTrack) { $wordTracks = $speechTracks }
+        foreach ($track in $wordTracks) {
+          foreach ($cue in $track.Cues) {
+            $sc = $cue -as [Windows.Media.Core.SpeechCue]
+            if ($sc -and $sc.Text -and $sc.Text.Trim()) {
+              if (-not $haveWordTrack -and $sc.Text.Trim() -match '\s') { continue }
+              $rawCues.Add(@{
+                ms  = [int]$sc.StartTime.TotalMilliseconds
+                dur = [Math]::Max(55, [int]$sc.Duration.TotalMilliseconds)
+                t   = [string]$sc.Text.Trim()
+              })
             }
           }
         }
@@ -394,23 +455,10 @@ try {
         $visemes = [System.Collections.Generic.List[object]]::new()
 
         if ($rawCues.Count -gt 0) {
-          $searchCursor = 0
+          $words = ConvertTo-AlignedWords -Text $text -Cues $rawCues.ToArray() -DurationMs $durationMs
           for ($cIdx = 0; $cIdx -lt $rawCues.Count; $cIdx++) {
             $rc = $rawCues[$cIdx]
             $wt = [string]$rc.t
-            $idx = $text.IndexOf($wt, $searchCursor, [System.StringComparison]::OrdinalIgnoreCase)
-            if ($idx -lt 0 -and $searchCursor -gt 0) {
-              $idx = $text.IndexOf($wt, [Math]::Max(0, $searchCursor - 12), [System.StringComparison]::OrdinalIgnoreCase)
-            }
-            if ($idx -ge 0) {
-              $words.Add(@{
-                ms = [int]$rc.ms
-                i  = [int]$idx
-                l  = [int]$wt.Length
-                t  = $wt
-              })
-              $searchCursor = $idx + $wt.Length
-            }
             $nextMs = if (($cIdx + 1) -lt $rawCues.Count) { [int]$rawCues[$cIdx + 1].ms } else { $durationMs }
             $wVis = Get-PhonemeVisemesForWord -WordText $wt -StartMs ([int]$rc.ms) -WordDurMs ([int]$rc.dur) -NextWordMs $nextMs
             foreach ($vItem in $wVis) { $visemes.Add($vItem) }
@@ -446,7 +494,7 @@ try {
         durationMs = $durationMs
         wavBytes   = $bytes.Length
         visemes    = $visemes.ToArray()
-        words      = $words.ToArray()
+        words      = @($words)
       }
       Write-Output (ConvertTo-Json -InputObject $result -Compress -Depth 5)
       exit 0
@@ -501,26 +549,6 @@ try {
 
   $bytes = [SciFiWavTools]::WrapPcmAsWav($pcmBytes, $sampleRate)
 
-  $words = [System.Collections.Generic.List[object]]::new()
-  $searchCursor = 0
-  foreach ($rw in $rawWords) {
-    $wt = [string]$rw.t
-    if (-not $wt) { continue }
-    $idx = $text.IndexOf($wt, $searchCursor, [System.StringComparison]::OrdinalIgnoreCase)
-    if ($idx -lt 0 -and $searchCursor -gt 0) {
-      $idx = $text.IndexOf($wt, [Math]::Max(0, $searchCursor - 12), [System.StringComparison]::OrdinalIgnoreCase)
-    }
-    if ($idx -ge 0) {
-      $words.Add(@{
-        ms = [int]$rw.ms
-        i  = [int]$idx
-        l  = [int]$wt.Length
-        t  = $wt
-      })
-      $searchCursor = $idx + $wt.Length
-    }
-  }
-
   $outDir = [System.IO.Path]::GetDirectoryName($OutWav)
   if ($outDir -and -not (Test-Path -LiteralPath $outDir)) {
     New-Item -ItemType Directory -Force -Path $outDir | Out-Null
@@ -534,6 +562,8 @@ try {
     $durationMs = [int]($last.ms + $last.d)
   }
 
+  $words = ConvertTo-AlignedWords -Text $text -Cues $rawWords.ToArray() -DurationMs $durationMs
+
   $result = @{
     ok         = $true
     voice      = [string]$sapiSynth.Voice.Name
@@ -543,7 +573,7 @@ try {
     durationMs = $durationMs
     wavBytes   = $bytes.Length
     visemes    = $visemes.ToArray()
-    words      = $words.ToArray()
+    words      = @($words)
   }
   Write-Output (ConvertTo-Json -InputObject $result -Compress -Depth 5)
 } catch {

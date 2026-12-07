@@ -170,6 +170,11 @@ function renderCaptionWords(utterance, activeIdx) {
     const text = utterance.text;
     for (let k = 0; k < words.length; k++) {
       const w = words[k];
+      if (!w || !Number.isInteger(w.i) || !Number.isInteger(w.l) || w.l <= 0 ||
+          w.i < cursor || w.i + w.l > text.length) {
+        wordSpans.push(null); // keep span indexes aligned with utterance.words indexes
+        continue;
+      }
       if (w.i > cursor) {
         captionBox.appendChild(document.createTextNode(text.slice(cursor, w.i)));
       }
@@ -187,6 +192,7 @@ function renderCaptionWords(utterance, activeIdx) {
 
   for (let k = 0; k < wordSpans.length; k++) {
     const sp = wordSpans[k];
+    if (!sp) continue;
     if (activeIdx < 0) {
       sp.className = "word spoken";
     } else if (k < activeIdx) {
